@@ -41,7 +41,8 @@ export function installAchievementSchemaCache(translator: SchemaTranslator): () 
     }
   };
   const reconcile = (query: SchemaQuery, refresh = false): void => {
-    if (writing || query.queryKey[0] !== 'achievements' || query.queryKey[2] !== 'schema') return;
+    const key = query.queryKey[2];
+    if (writing || query.queryKey[0] !== 'achievements' || (key !== 'schema' && key !== 'schema_v2')) return;
     const previous = applied.get(query);
     const current = query.state.data;
     if (!refresh && previous?.translated === current) return;
