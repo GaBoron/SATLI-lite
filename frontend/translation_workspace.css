@@ -1,67 +1,95 @@
-.satli-workspace { display: flex; flex-direction: column; flex: 1; width: 100%; height: 100%; min-height: 0; container: satli-workspace / inline-size; background: var(--satli-surface); }
-.satli-workspace-header {
-  display: flex; align-items: center; justify-content: space-between; gap: 16px; flex: none;
-  min-height: 72px; padding: 14px 20px; border-bottom: 1px solid var(--satli-divider);
+.satli-workspace {
+  display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; width: 100%; height: 100%;
+  container: satli-workspace / inline-size; background: var(--satli-surface); overflow: hidden;
 }
-.satli-workspace-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.satli-lite-panel .satli-workspace-title h1 { color: var(--satli-text); font-size: 18px; line-height: 1.3; font-weight: 600; }
-.satli-workspace-title p { color: var(--satli-muted); font-size: 11px; margin-top: 4px; }
-.satli-lite-panel .satli-browser-back { display: none; }
-.satli-workspace-header > .satli-actions { gap: 4px; flex-wrap: nowrap; }
-.satli-workspace-content { display: grid; grid-template-columns: 304px minmax(0, 1fr); flex: 1; min-height: 0; overflow: hidden; }
-.satli-detail { min-height: 0; min-width: 0; overflow-y: auto; padding: 24px 28px; scrollbar-gutter: stable; }
-.satli-detail-heading { margin-bottom: 20px; }
-.satli-lite-panel .satli-detail-heading h2 { margin: 6px 0 10px; font-size: 23px; line-height: 1.4; overflow-wrap: anywhere; }
-.satli-detail-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; color: var(--satli-muted); font-size: 12px; }
-.satli-badge { color: var(--satli-primary); }
-.satli-choice-row { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 16px; }
-.satli-variant-description { margin-top: 12px !important; color: var(--satli-muted); font-size: 12px; line-height: 1.7; white-space: pre-wrap; }
-.satli-download-actions { margin: 20px 0 14px; }
-.satli-attribution { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--satli-muted); font-size: 11px; }
-.satli-local { margin-top: 28px; padding-top: 8px; border-top: 1px solid var(--satli-divider); }
-.satli-local .satli-switch-row { padding-bottom: 12px; }
-.satli-local-actions { margin-left: -12px; gap: 0 4px; }
-.satli-report-link { margin-top: 24px; font-size: 11px; }
-.satli-workspace-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; gap: 12px; padding: 32px; text-align: center; }
-.satli-workspace-empty > .satli-icon { width: 28px; height: 28px; margin-bottom: 4px; color: var(--satli-muted); }
+.satli-workspace [hidden], .satli-lite-panel .satli-file-input, .satli-lite-panel .satli-browser-back { display: none; }
+.satli-workspace-header, .satli-workspace-footer {
+  display: flex; align-items: center; gap: 12px; flex: none; padding: 0 18px; background: var(--satli-rail);
+}
+.satli-workspace-header { min-height: 58px; border-bottom: 1px solid var(--satli-divider); }
+.satli-workspace-header .satli-actions { gap: 0; margin-left: auto; }
+.satli-brand { display: flex; align-items: center; gap: 9px; margin-right: 20px; color: var(--satli-primary); }
+.satli-brand .satli-icon { width: 23px; height: 23px; }
+.satli-lite-panel .satli-brand h1 { font: 650 18px/1.3 "Segoe UI Variable", sans-serif; color: var(--satli-text); }
+.satli-brand h1 span { font-weight: 400; color: var(--satli-primary); }
+.satli-tabs { display: flex; align-self: stretch; gap: 20px; min-width: 0; }
+.satli-tabs button, .satli-summary, .satli-transfer-row {
+  display: flex; align-items: center; justify-content: center; gap: 7px; box-shadow: none; margin: 0; padding: 0;
+  border: 0; border-radius: 0; cursor: pointer; color: var(--satli-muted); background: transparent; font: inherit;
+}
+.satli-tabs button { min-height: 42px; border-bottom: 2px solid transparent; padding: 2px 2px 0; font-size: 13px; white-space: nowrap; }
+.satli-tabs .satli-icon, .satli-transfer-row > .satli-icon { width: 16px; height: 16px; }
+.satli-tabs button:hover, .satli-summary:hover, .satli-transfer-row:hover { color: var(--satli-text); }
+.satli-tabs [aria-current] { color: var(--satli-primary); border-color: currentColor; font-weight: 600; }
+.satli-workspace-content { display: grid; grid-template-columns: clamp(276px, 29%, 320px) minmax(0, 1fr); flex: 1; min-height: 0; }
+.satli-detail, .satli-page {
+  flex: 1; min-width: 0; min-height: 0; padding: 26px 28px; overflow: auto; scrollbar-gutter: stable; overscroll-behavior: contain;
+}
+.satli-detail-heading { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 18px; align-items: center; }
+.satli-detail-heading .satli-switch-row { gap: 10px; font-size: 12px; }
+.satli-lite-panel .satli-detail-heading h2 { font-size: 24px; line-height: 1.35; overflow-wrap: anywhere; }
+.satli-detail-meta, .satli-attribution, .satli-local-actions, .satli-import {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--satli-muted); overflow-wrap: anywhere;
+}
+.satli-detail-meta { margin-top: 8px; }
+.satli-detail-tabs { margin: 14px 0; border-bottom: 1px solid var(--satli-divider); }
+.satli-badge { font-size: 11px; color: var(--satli-on); }
+.satli-choice-row { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 16px; padding-top: 6px; }
+.satli-variant-description { margin-top: 12px !important; font-size: 13px; white-space: pre-wrap; }
+.satli-attribution { margin: 14px 0 20px; }
+.satli-local-actions > span { margin-right: auto; }
+.satli-workspace-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 32px; text-align: center; }
 .satli-lite-panel .satli-workspace-empty h2 { font-size: 18px; }
-.satli-workspace-empty p { max-width: 290px; font-size: 12px; color: var(--satli-muted); }
-.satli-workspace-footer {
-  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px 16px; flex: none;
-  min-height: 48px; padding: 6px 16px; border-top: 1px solid var(--satli-divider);
-}
-.satli-import { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-.satli-workspace-footer .satli-status { justify-self: end; max-width: 100%; padding: 4px 0; }
-.satli-workspace-footer .satli-status-summary { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.satli-workspace-footer.has-error { grid-template-columns: minmax(0, 1fr); }
-.satli-workspace-footer.has-error .satli-status { justify-self: stretch; max-height: 92px; overflow-y: auto; padding: 8px 10px; }
-.satli-workspace-footer.has-error .satli-status-summary { white-space: normal; }
+.satli-workspace-empty p { font-size: 13px; color: var(--satli-muted); }
+.satli-workspace-footer { min-height: 44px; padding-block: 4px; border-top: 1px solid var(--satli-divider); flex-wrap: wrap; gap: 2px 14px; }
+.satli-summary { margin-left: auto; font-size: 12px; min-height: 30px; }
+.satli-summary::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--satli-muted); }
+.satli-summary[data-enabled="true"]::before { background: var(--satli-on); }
+.satli-workspace-footer .satli-status { flex: 1 1 160px; max-height: 90px; overflow-y: auto; padding: 4px 8px; }
+.satli-workspace-footer .satli-status-summary { font-size: 12px; }
 .satli-workspace-footer .satli-button--text { min-height: 32px; padding: 0 4px; font-size: 12px; }
-.satli-lite-panel .satli-file-input { display: none; }
-@container satli-workspace (max-width: 860px) {
-  .satli-workspace-content { grid-template-columns: 250px minmax(0, 1fr); }
-  .satli-detail { padding: 20px; }
+.satli-page { padding-inline: max(24px, (100% - 800px)/2); }
+.satli-page > h2 { margin-bottom: 24px; font-size: 22px; }
+.satli-page h2 small { color: var(--satli-muted); font-size: 12px; font-weight: 400; }
+.satli-transfer, .satli-history, .satli-transfer-row {
+  display: flex; align-items: center; gap: 14px; padding: 16px 0; border-bottom: 1px solid var(--satli-divider); font-size: 13px;
 }
-@container satli-workspace (max-width: 760px) {
+.satli-transfer > div, .satli-history > div:first-of-type, .satli-transfer-row > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.satli-transfer > .satli-icon, .satli-history > .satli-icon { color: var(--satli-primary); }
+.satli-transfer p, .satli-history small, .satli-transfer-row small { display: block; font-size: 12px; color: var(--satli-muted); margin-top: 4px; }
+.satli-transfer-row { width: 100%; padding: 12px 6px; text-align: left; }
+.satli-transfer-row > span:first-child { color: var(--satli-text); font-size: 14px; }
+.satli-transfer-row:hover { background: var(--satli-container); }
+.satli-desktop .satli-preview-toolbar { margin: 24px 0 8px; }
+@container satli-workspace (max-width: 810px) {
+  .satli-detail { padding: 18px; }
+  .satli-tabs { gap: 14px; }
+  .satli-brand { margin-right: 0; }
+  .satli-cover { width: 52px; height: 78px; }
+  .satli-lite-panel .satli-detail-heading h2 { font-size: 20px; }
+}
+@container satli-workspace (max-width: 720px) {
   .satli-workspace-content { grid-template-columns: minmax(0, 1fr); }
-  .satli-browser { border-right: 0; }
   .satli-workspace[data-browsing="true"] .satli-detail,
   .satli-workspace[data-browsing="true"] .satli-workspace-empty,
   .satli-workspace[data-browsing="false"] .satli-browser { display: none; }
-  .satli-workspace[data-browsing="false"] .satli-browser-back { display: inline-flex; }
+  .satli-workspace[data-browsing="false"] .satli-browser-back { display: inline-flex; padding: 0; margin-bottom: 8px; }
+  .satli-workspace-header { flex-wrap: wrap; gap: 0; padding: 6px 14px 0; }
+  .satli-workspace-header .satli-tabs { order: 1; width: 100%; justify-content: space-between; }
+  .satli-tabs { gap: 8px; flex-wrap: wrap; }
+  .satli-workspace-footer { padding-inline: 10px; }
 }
-@container satli-workspace (max-width: 560px) {
-  .satli-workspace-header { gap: 8px; padding: 10px 16px; min-height: 64px; }
-  .satli-lite-panel .satli-catalog-refresh { width: 36px; padding: 0; }
-  .satli-catalog-refresh > span { display: none; }
-  .satli-lite-panel .satli-detail-heading h2 { font-size: 20px; }
+@container satli-workspace (max-width: 540px) {
+  .satli-transfer, .satli-history { flex-wrap: wrap; }
+  .satli-transfer > div, .satli-history > div:first-of-type { flex-basis: calc(100% - 38px); }
+  .satli-detail-heading { gap: 10px; grid-template-columns: auto minmax(0, 1fr); }
+  .satli-detail-heading .satli-switch-row { grid-column: 1 / -1; padding: 4px 0; }
+  .satli-tabs .satli-icon { display: none; }
+  .satli-tabs button { font-size: 12px; padding-inline: 0; }
+  .satli-page, .satli-detail { padding: 14px; }
+  .satli-summary { order: 1; }
+  .satli-workspace-footer .satli-status { order: 2; flex-basis: 100%; }
 }
 @container satli-workspace (max-width: 400px) {
   .satli-choice-row { grid-template-columns: 1fr; gap: 12px; }
-  .satli-workspace-title p > span { display: none; }
-  .satli-workspace-footer { grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 4px 12px; }
-  .satli-workspace-footer .satli-status { justify-self: start; }
-}
-@media (max-height: 560px) {
-  .satli-workspace-header { min-height: 60px; padding-top: 8px; padding-bottom: 8px; }
 }

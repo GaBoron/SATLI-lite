@@ -5,7 +5,19 @@ local protocol = require("external_protocol")
 local version = require("generated_version")
 local utils = require("utils")
 local M = {}
-local completed, pending
+local completed, pending, last_status
+
+function M.restart()
+    completed, pending, last_status = nil, nil, nil
+end
+
+function M.status(generation)
+    if completed == generation then return last_status end
+    if pending and pending.generation == generation then
+        return { phase = "publishing", processed = #pending.apps, total = #pending.ids }
+    end
+    return { phase = "waiting" }
+end
 
 local function safe_root()
     local base = assert(fs.canonical(storage.root()))
@@ -40,7 +52,7 @@ function M.poll(current, generation, export)
         local ids = {}
         for id in pairs(current.apps) do ids[#ids + 1] = id end
         table.sort(ids)
-        pending = { generation = generation, ids = ids, position = 1, apps = json.array() }
+        pending = { generation = generation, ids = ids, position = 1, apps = json.array(), errors = json.array() }
     end
     for _ = 1, 4 do
         local id = pending.ids[pending.position]
@@ -55,13 +67,18 @@ function M.poll(current, generation, export)
             if not fs.exists(path) then publish(name, export(id)) end
             app.translation_file = name
         end)
-        if not ok then app.read_error = true end
+        if not ok then
+            app.read_error = true
+            table.insert(pending.errors, id)
+        end
         pending.apps[#pending.apps + 1] = app
         pending.position = pending.position + 1
     end
     if pending.position > #pending.ids then
+        local timestamp = os.time()
         publish("library.json", { protocol = 2, plugin_id = "com.gaboron.satli-lite", plugin_version = version,
-            generated_at = os.time(), apps = pending.apps })
+            generated_at = timestamp, apps = pending.apps })
+        last_status = { phase = "published", total = #pending.apps, errors = pending.errors, generated_at = timestamp }
         completed, pending = generation, nil
     end
 end

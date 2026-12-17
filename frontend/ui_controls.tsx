@@ -3,6 +3,11 @@ import { ViewState } from '../shared/library_types';
 import { StatusMessage } from './status_message';
 
 const ICON_PATHS = {
+  batch: 'm12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5',
+  sync: 'M3 6h17m-4-4 4 4-4 4M21 18H4m4-4-4 4 4 4',
+  settings: 'M4 7h7m5 0h4M4 17h3m5 0h8M16 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM12 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Z',
+  trophy: 'M7 3h10v6a5 5 0 0 1-10 0zM7 5H3v2q0 5 5 5m9-7h4v2q0 5-5 5m-4 2v4m-4 3h8m-6-3h4',
+  expand: 'M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6',
   search: 'm21 21-4.4-4.4M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z',
   refresh: 'M20 7v5h-5M4 17v-5h5M6.1 7a7 7 0 0 1 11.6-1L20 9M4 15l2.3 3A7 7 0 0 0 17.9 17',
   download: 'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',
@@ -39,13 +44,13 @@ export function Button({ children, icon, variant = 'tonal', className = '', ...p
   </button>;
 }
 
-export function SearchField({ value, onChange, label, placeholder }: {
-  value: string; onChange: (value: string) => void; label: string; placeholder: string;
+export function SearchField({ value, onChange, label, placeholder, disabled }: {
+  value: string; onChange: (value: string) => void; label: string; placeholder: string; disabled?: boolean;
 }) {
   return <div className="satli-search">
     <Icon name="search" />
-    <input type="search" aria-label={label} placeholder={placeholder} value={value} onChange={event => onChange(event.target.value)} />
-    {value && <Button variant="icon" icon="close" aria-label={`清除${label}`} onClick={() => onChange('')} />}
+    <input type="search" aria-label={label} disabled={disabled} placeholder={placeholder} value={value} onChange={event => onChange(event.target.value)} />
+    {value && <Button variant="icon" icon="close" disabled={disabled} aria-label={`清除${label}`} onClick={() => onChange('')} />}
   </div>;
 }
 

@@ -42,6 +42,12 @@ end
 
 ---@ffi
 ---@return string
+function refreshDesktopLibrary()
+    return response("publish desktop library", external_requests.refresh_library)
+end
+
+---@ffi
+---@return string
 function refreshCatalog()
     return response("refresh catalog", function() return catalog.refresh(state.get().settings) end)
 end

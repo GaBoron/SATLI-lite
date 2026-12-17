@@ -1,21 +1,22 @@
-import { Game, InstalledTranslation, TranslationDocument, Variant } from '../shared/library_types';
+import { Game, InstalledTranslation } from '../shared/library_types';
 
-export function translationVariants(game?: Game, installed?: InstalledTranslation): Array<{ id: string; label: string }> {
+export function translationSource(app: InstalledTranslation): string {
+  switch (app.origin?.kind) {
+    case 'external': return app.origin.client_id === 'satli-desktop' ? 'SATLI 桌面版' : '外部导入';
+    case 'local_edit': return '本地编辑';
+    case 'import': return '文件导入';
+    default: return app.local_edits ? '本地译本' : '社区译本';
+  }
+}
+
+export function translationVariants(game?: Game): Array<{ id: string; label: string }> {
   const variants = Object.entries(game?.variants ?? {}).sort(([a], [b]) =>
     a === 'default' ? -1 : b === 'default' ? 1 : a.localeCompare(b));
-  const choices = variants.map(([id, value]) => ({ id, label: value.label?.zh || value.label?.en || (id === 'default' ? '默认译本' : id) }));
-  if (installed && !choices.some(choice => choice.id === installed.variant_id)) {
-    choices.push({ id: installed.variant_id, label: `本地译本（${installed.variant_id}）` });
-  }
-  return choices;
+  return variants.map(([id, value]) => ({ id, label: value.label?.zh || value.label?.en || (id === 'default' ? '默认译本' : id) }));
 }
 
 export function selectedVariant(requested: string, choices: Array<{ id: string }>): string {
   return choices.some(choice => choice.id === requested) ? requested : choices[0]?.id || 'default';
-}
-
-export function translationLanguages(variant?: Variant, preview?: TranslationDocument, localPreview = false, fallback = 'schinese'): string[] {
-  return (localPreview ? preview?.languages : variant?.languages) ?? preview?.languages ?? [fallback];
 }
 
 export function selectedLanguage(preferred: string, languages: string[]): string {

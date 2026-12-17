@@ -2,20 +2,8 @@
 .MillenniumDesktopSidebar:has([data-satli-lite="settings"]) {
   --sidebar-width: min(1000px, calc(100vw - 48px));
 }
-.satli-settings {
-  container: satli-settings / inline-size; box-sizing: border-box; width: 100%; min-width: 0;
-  max-width: 1040px; align-self: center; padding: 8px 12px 24px; background: var(--satli-surface);
-}
-.satli-settings-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; padding: 4px 0 24px; }
-.satli-settings-context { min-width: 0; }
-.satli-settings-title { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
-.satli-settings-title h2 { font-size: 24px; font-weight: 600; color: var(--satli-text); }
-.satli-settings-version { color: var(--satli-muted); font-size: 11px; white-space: nowrap; }
-.satli-settings-count { margin-top: 8px !important; color: var(--satli-muted); font-size: 13px; }
-.satli-settings-count > strong { color: var(--satli-text); font-weight: 500; font-variant-numeric: tabular-nums; }
-.satli-settings-entry { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; flex: none; }
-.satli-settings-entry > .satli-button { min-width: 132px; }
-.satli-settings-entry > span { color: var(--satli-muted); font-size: 11px; }
+.satli-embedded { width: 100%; min-width: 0; height: clamp(440px, calc(100vh - 166px), 820px); }
+.satli-settings { container: satli-settings / inline-size; }
 .satli-settings-section {
   display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 28px;
   margin: 0; padding: 20px 0; border-top: 1px solid var(--satli-divider);
@@ -56,7 +44,11 @@
 .satli-batch-actions { margin-top: 12px; gap: 8px; }
 .satli-batch-actions > .satli-button--text { margin-left: auto; }
 .satli-batch .satli-status { margin-top: 12px; }
-.satli-settings > .satli-status { margin-top: 4px; margin-left: 156px; }
+.satli-batch-list { margin-top: 16px; }
+.satli-batch-game { display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--satli-divider); cursor: pointer; }
+.satli-batch-game input { width: 16px; height: 16px; accent-color: var(--satli-primary); }
+.satli-batch-game span { overflow-wrap: anywhere; }
+.satli-batch-game small { max-width: 120px; color: var(--satli-muted); }
 .satli-settings-footer {
   display: flex; align-items: flex-start; justify-content: space-between; gap: 12px 24px;
   margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--satli-divider); color: var(--satli-muted); font-size: 11px; line-height: 1.7;
@@ -67,7 +59,6 @@
 @container satli-settings (max-width: 720px) {
   .satli-settings-section { grid-template-columns: 104px minmax(0, 1fr); gap: 20px; }
   .satli-setting-control { width: 172px; }
-  .satli-settings > .satli-status { margin-left: 124px; }
   .satli-settings-disclosure > summary { grid-template-columns: 104px minmax(0, 1fr) 16px; gap: 20px; }
   .satli-settings-disclosure > .satli-section-content { margin-left: 124px; }
 }
@@ -75,16 +66,11 @@
   .satli-settings-section { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .satli-section-heading { flex-direction: row; align-items: baseline; gap: 8px; padding-top: 0; }
   .satli-setting-control { width: 164px; }
-  .satli-settings-entry > span { display: none; }
-  .satli-settings > .satli-status { margin-left: 0; }
   .satli-settings-footer { flex-direction: column; gap: 6px; }
   .satli-settings-disclosure > summary { grid-template-columns: minmax(0, 1fr) auto 16px; gap: 12px; }
   .satli-settings-disclosure > .satli-section-content { margin-left: 0; }
 }
 @container satli-settings (max-width: 400px) {
-  .satli-settings-heading { flex-direction: column; gap: 16px; }
-  .satli-settings-entry { align-items: flex-start; }
-  .satli-settings-heading .satli-settings-entry, .satli-settings-entry > .satli-button { width: 100%; }
   .satli-setting-row, .satli-settings .satli-switch-row { gap: 16px; }
   .satli-setting-control { width: 140px; }
   .satli-input-action { grid-template-columns: minmax(0, 1fr); }
@@ -97,5 +83,4 @@
 }
 @media (max-width: 600px) {
   .MillenniumDesktopSidebar:has([data-satli-lite="settings"]) { --sidebar-width: 100vw; }
-  .satli-settings { padding-inline: 0; }
 }

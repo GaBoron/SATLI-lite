@@ -1,20 +1,40 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { ViewState } from '../shared/library_types';
 import { incompleteLibraryScan } from './steam_library';
 import { Button, Icon, SearchField } from './ui_controls';
 
-export function GameBrowser({ view, appId, onSelect }: {
-  view: ViewState; appId: string; onSelect: (id: string) => void;
+export const GameArtwork = memo(function GameArtwork({ id, cover = false }: { id: string; cover?: boolean }) {
+  const [failed, setFailed] = useState(false);
+  const src = useMemo(() => {
+    try {
+      const store = window.appStore;
+      // Steam returns its store subclass, while the SDK declares the base overview.
+      const game = store?.GetAppOverviewByAppID(Number(id)) as Parameters<typeof store.GetIconURLForApp>[0] | null;
+      if (!game) return;
+      return cover ? store.GetVerticalCapsuleURLForApp(game) : store.GetIconURLForApp(game);
+    } catch { return undefined; }
+  }, [id, cover]);
+  return <span className={cover ? 'satli-cover' : 'satli-game-icon'}>
+    {src && !failed ? <img loading="lazy" src={src} alt="" onError={() => setFailed(true)} /> : <Icon name="trophy" />}
+  </span>;
+});
+
+export function GameBrowser({ view, appId, onSelect, onDefault }: {
+  view: ViewState; appId: string; onSelect: (id: string) => void; onDefault: (id: string) => void;
 }) {
   const [query, setQuery] = useState('');
-  const [scope, setScope] = useState<'all' | 'library' | 'downloaded'>('library');
+  const [scope, setScope] = useState<'all' | 'library' | 'downloaded'>(() => {
+    if (appId && view.state.apps[appId]) return 'downloaded';
+    return view.libraryAppIds?.length && (!appId || view.libraryAppIds.includes(appId)) ? 'library' : 'all';
+  });
   const [installed, setInstalled] = useState(false);
   const [limit, setLimit] = useState(80);
   const activeButton = useRef<HTMLButtonElement>(null);
   const entries = useMemo(() => {
     const games = new Map(Object.entries(view.catalog?.catalog.games ?? {}).map(([id, game]) => [id, game.name]));
     for (const entry of Object.values(view.state.apps)) if (!games.has(entry.app_id)) games.set(entry.app_id, entry.name);
-    return [...games].sort((a, b) => a[1].localeCompare(b[1], 'zh-CN', { numeric: true }));
+    const collator = new Intl.Collator('zh-CN', { numeric: true });
+    return [...games].sort((a, b) => collator.compare(a[1], b[1]));
   }, [view.catalog, view.state.apps]);
   const inventory = view.steamLibrary;
   const installedSet = useMemo(() => new Set(inventory?.apps.map(app => app.app_id)), [inventory]);
@@ -23,6 +43,9 @@ export function GameBrowser({ view, appId, onSelect }: {
     && (scope !== 'library' || librarySet.has(id)) && (!installed || installedSet.has(id))
     && `${id} ${name}`.toLowerCase().includes(query.trim().toLowerCase())), [entries, scope, view.state.apps, librarySet, installed, installedSet, query]);
   useEffect(() => { setLimit(80); }, [query, scope, installed]);
+  useEffect(() => {
+    if (!appId && games.length) onDefault((games.find(([id]) => view.state.apps[id]) ?? games[0])[0]);
+  }, [appId, games, onDefault, view.state.apps]);
   useEffect(() => {
     const index = games.findIndex(([id]) => id === appId);
     if (index >= 80) setLimit(value => Math.max(value, Math.ceil((index + 1) / 80) * 80));
@@ -34,7 +57,7 @@ export function GameBrowser({ view, appId, onSelect }: {
       <SearchField label="搜索游戏" placeholder="游戏名或 App ID" value={query} onChange={setQuery} />
       <div className="satli-browser-filters" aria-label="筛选游戏">
         <button type="button" className="satli-browser-filter" aria-pressed={scope === 'all'}
-          onClick={() => setScope('all')}>社区译本<span>{entries.length}</span></button>
+          onClick={() => setScope('all')}>全部<span>{entries.length}</span></button>
         <button type="button" className="satli-browser-filter" aria-pressed={scope === 'library'} onClick={() => setScope('library')}>
           我的库存{view.libraryAppIds && <span>{entries.filter(([id]) => librarySet.has(id)).length}</span>}
         </button>
@@ -53,6 +76,7 @@ export function GameBrowser({ view, appId, onSelect }: {
       {games.slice(0, limit).map(([id, name]) => {
         const entry = view.state.apps[id];
         return <button type="button" key={id} ref={appId === id ? activeButton : undefined} className="satli-game" aria-current={appId === id ? 'true' : undefined} onClick={() => onSelect(id)}>
+          <GameArtwork id={id} />
           <span className="satli-game-copy"><span className="satli-game-name" title={name}>{name}</span><small>App {id}
             {entry ? ` · ${entry.enabled && view.state.settings.enabled ? '翻译已启用' : '译本已下载'}` : !view.catalog?.catalog.games[id] ? ' · 未收录译本' : ''}
           </small></span>
@@ -63,7 +87,7 @@ export function GameBrowser({ view, appId, onSelect }: {
       {games.length === 0 && <div className="satli-list-empty"><Icon name="search" />
         <strong>{scope === 'library' && !view.libraryAppIds ? '暂时无法读取 Steam 库存' : installed && !inventory ? '暂时无法读取已安装游戏' : '没有匹配的游戏'}</strong>
         <p>{!view.catalog || scope === 'library' && !view.libraryAppIds || installed && !inventory
-          ? '点击右上角“刷新列表”重新获取。' : '试试其他关键词，或切换列表范围。'}</p>
+          ? '点击右上角刷新按钮重新获取。' : '试试其他关键词，或切换列表范围。'}</p>
         {(query || installed) && <Button variant="text" onClick={() => { setQuery(''); setInstalled(false); }}>清除筛选</Button>}
       </div>}
       {games.length > limit && <Button variant="text" className="satli-show-more" onClick={() => setLimit(limit + 80)}>显示更多（还有 {games.length - limit} 个）</Button>}

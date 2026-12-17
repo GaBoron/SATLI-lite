@@ -18,6 +18,16 @@ export function ImportTranslation({ runtime, language, busy, onImported }: {
   const input = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState('');
   const [reading, setReading] = useState(false);
+  const [replacement, setReplacement] = useState<{ id: string; revision: string; text: string; language: string }>();
+  if (replacement) return <div className="satli-import">
+    <span>替换 App {replacement.id} 的现有译本？</span>
+    <Button disabled={busy} onClick={() => {
+      const { id, revision, text, language } = replacement;
+      setReplacement(undefined);
+      void runtime.import(id, text, language, revision).then(() => onImported(id)).catch(() => undefined);
+    }}>确认导入</Button>
+    <Button variant="text" onClick={() => setReplacement(undefined)}>取消</Button>
+  </div>;
   return <div className="satli-import">
     <Button variant="text" icon="upload" disabled={busy || reading} onClick={() => input.current?.click()}>导入本地译本</Button>
     <input ref={input} type="file" accept=".json,application/json" className="satli-file-input" aria-label="导入翻译 JSON" tabIndex={-1}
@@ -31,8 +41,14 @@ export function ImportTranslation({ runtime, language, busy, onImported }: {
         void file.text().then(async text => {
           const metadata = JSON.parse(text) as { app_id: string; languages?: string[] };
           const targetLanguage = Array.isArray(metadata.languages) && !metadata.languages.includes(language) ? metadata.languages[0] || language : language;
-          await runtime.import(text, targetLanguage);
-          onImported(metadata.app_id);
+          const id = metadata.app_id;
+          if (typeof id !== 'string' || !/^[1-9]\d{0,9}$/.test(id)) throw new Error('App ID 无效');
+          const existing = runtime.snapshot().state.apps[id];
+          if (existing) {
+            setReplacement({ id, revision: existing.revision, text, language: targetLanguage });
+            return;
+          }
+          await runtime.import(id, text, targetLanguage, undefined).then(() => onImported(id)).catch(() => undefined);
         }).catch(() => {
           setMessage('导入失败，请检查 JSON 格式');
           console.warn('SATLI lite import file failed');

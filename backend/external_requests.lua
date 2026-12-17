@@ -96,7 +96,7 @@ local function receive(id)
 end
 
 function M.poll()
-    if not running then return { changed = false } end
+    if not running then return { changed = false, library = { phase = "offline" } } end
     files.check(false)
     recover()
     local received = 0
@@ -121,7 +121,15 @@ function M.poll()
     runtime(true)
     local published = pcall(library.poll, state.get(), state.generation(), translations.export)
     if not published then logger:warn("external library snapshot unavailable") end
-    return { changed = changed, revision = session .. ":" .. state.generation() }
+    return { changed = changed, revision = session .. ":" .. state.generation(),
+        library = published and library.status(state.generation()) or { phase = "failed" } }
+end
+
+function M.refresh_library()
+    assert(running, "本机联动未启动，请重启 Steam")
+    library.restart()
+    library.poll(state.get(), state.generation(), translations.export)
+    return library.status(state.generation())
 end
 
 function M.start()

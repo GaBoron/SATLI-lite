@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { TranslationDocument } from '../shared/library_types';
 import { PluginRuntime } from './plugin_runtime';
-import { Button, Icon, SearchField } from './ui_controls';
+import { Button, Icon, Notice, SearchField } from './ui_controls';
 
-export function TranslationPreview({ document, language, editable, runtime, busy, onEdited }: {
-  document: TranslationDocument; language: string; editable: boolean;
-  runtime: PluginRuntime; busy: boolean; onEdited: () => Promise<void>;
+export function TranslationPreview({ document, language, revision, runtime, busy, stale, onEditing }: {
+  document: TranslationDocument; language: string; revision?: string;
+  runtime: PluginRuntime; busy: boolean;
+  stale?: boolean; onEditing?: (active: boolean) => void;
 }) {
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState('');
@@ -13,16 +14,21 @@ export function TranslationPreview({ document, language, editable, runtime, busy
   const [description, setDescription] = useState('');
   const [showEnglish, setShowEnglish] = useState(true);
   const [limit, setLimit] = useState(60);
+  const finish = () => {
+    setEditing('');
+    onEditing?.(false);
+  };
   const rows = Object.entries(document.achievements).filter(([apiName, row]) => {
     const target = row.translations[language];
     const source = row.translations.english;
     return `${apiName} ${target?.name} ${target?.description} ${source?.name} ${source?.description}`.toLowerCase().includes(query.toLowerCase());
   });
   return <div className="satli-preview">
-    <div className="satli-section-heading"><h3>{editable ? '本地译本' : '成就预览'}</h3><span>{rows.length} 项{editable ? ' · 可编辑' : ''}</span></div>
     <div className="satli-preview-toolbar">
-      <SearchField label="搜索成就" placeholder="名称、描述或成就 ID" value={query} onChange={value => { setQuery(value); setLimit(60); }} />
-      {language !== 'english' && <button type="button" className="satli-filter" aria-pressed={showEnglish} onClick={() => setShowEnglish(!showEnglish)}>
+      <SearchField label="搜索成就" placeholder="搜索成就、描述或 API 名称" disabled={Boolean(editing)}
+        value={query} onChange={value => { setQuery(value); setLimit(60); }} />
+      <span className="satli-muted">{rows.length} 项</span>
+      {language !== 'english' && document.languages.includes('english') && <button type="button" className="satli-filter" aria-pressed={showEnglish} onClick={() => setShowEnglish(!showEnglish)}>
         {showEnglish && <Icon name="check" />}英文参考
       </button>}
     </div>
@@ -32,21 +38,27 @@ export function TranslationPreview({ document, language, editable, runtime, busy
         const source = row.translations.english;
         return <article key={apiName} className={`satli-achievement ${editing === apiName ? 'is-editing' : ''}`}>
           <div className="satli-achievement-id"><code>{apiName}</code>
-            {editable && editing !== apiName && <Button variant="icon" icon="edit" aria-label={`编辑 ${target?.name || apiName}`} disabled={busy}
-              onClick={() => { setEditing(apiName); setName(target?.name || ''); setDescription(target?.description || ''); }} />}
+            {revision && !editing && <Button variant="icon" icon="edit" aria-label={`编辑 ${target?.name || apiName}`} disabled={busy || stale}
+              onClick={() => {
+                setEditing(apiName);
+                onEditing?.(true);
+                setName(target?.name || '');
+                setDescription(target?.description || '');
+              }} />}
           </div>
           {editing === apiName ? <>
+            {stale && <Notice warning>此译本已变化。请先复制需要保留的草稿，再取消编辑以查看最新版本。</Notice>}
             <label className="satli-field"><span>成就名称</span><input value={name} onChange={event => setName(event.target.value)} disabled={busy} /></label>
             <label className="satli-field"><span>成就描述</span><textarea value={description} onChange={event => setDescription(event.target.value)} disabled={busy} /></label>
             <div className="satli-actions">
-              <Button variant="filled" icon="check" disabled={busy} onClick={() => {
-                void runtime.edit(document.app_id, apiName, name, description).then(async () => { setEditing(''); await onEdited(); }).catch(() => undefined);
+              <Button variant="filled" icon="check" disabled={busy || stale} onClick={() => {
+                if (revision) void runtime.edit(document.app_id, apiName, name, description, revision).then(finish).catch(() => undefined);
               }}>保存修改</Button>
-              <Button variant="text" disabled={busy} onClick={() => setEditing('')}>取消</Button>
+              <Button variant="text" disabled={busy} onClick={finish}>取消</Button>
             </div>
           </> : <div className={`satli-achievement-text ${showEnglish && language !== 'english' && source ? 'has-reference' : ''}`}>
             <div><strong>{target?.name || '（名称为空）'}</strong><p>{target?.description || '（描述为空）'}</p></div>
-            {showEnglish && language !== 'english' && source && <div className="satli-reference"><span>ENGLISH</span><strong>{source.name}</strong><p>{source.description}</p></div>}
+            {showEnglish && language !== 'english' && source && <div className="satli-reference"><strong>{source.name}</strong><p>{source.description}</p></div>}
           </div>}
         </article>;
       })}

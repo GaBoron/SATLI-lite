@@ -46,6 +46,8 @@ export interface InstalledTranslation {
   json_sha256?: string;
   name: string;
   installed_at: number;
+  revision: string;
+  origin?: { kind: string; client_id?: string };
   local_edits: boolean;
   history?: InstalledTranslation[];
 }
@@ -69,7 +71,13 @@ export interface PluginState {
   settings: Settings;
   apps: Record<string, InstalledTranslation>;
 }
+export type DesktopLibrary =
+  | { phase: 'waiting' | 'offline' | 'failed' }
+  | { phase: 'publishing'; processed: number; total: number }
+  | { phase: 'published'; generated_at: number; total: number; errors: string[] };
+
 export interface ViewState {
+  desktop?: DesktopLibrary;
   state: PluginState;
   catalog?: CatalogSnapshot;
   steamLibrary?: SteamLibrarySnapshot;

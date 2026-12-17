@@ -38,7 +38,7 @@ export default definePlugin(async () => {
   console.log('SATLI lite loaded inside Steam');
   return {
     title: 'SATLI lite', icon: <span>译</span>,
-    content: <SettingsContent runtime={runtime} openTranslations={() => translations.open()} />,
+    content: <SettingsContent runtime={runtime} openTranslations={translations.open} />,
     onDismount: () => {
       runtime.dispose();
       removeButton();

@@ -1,26 +1,29 @@
-.satli-preview { margin-top: 28px; padding-top: 24px; border-top: 1px solid var(--satli-divider); }
-.satli-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
-.satli-section-heading > span { font-size: 11px; color: var(--satli-muted); }
+.satli-preview { margin-top: 12px; }
+.satli-preview .satli-preview-toolbar { position: sticky; top: -26px; z-index: 1; padding-block: 12px; background: var(--satli-surface); border-bottom: 1px solid var(--satli-divider); }
 .satli-preview-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .satli-preview-toolbar .satli-search { flex: 1; min-width: 180px; }
 .satli-preview-toolbar .satli-filter { min-height: 36px; }
-.satli-achievement { padding: 20px 0; border-bottom: 1px solid var(--satli-divider); }
+.satli-achievement { position: relative; padding: 14px 0; border-bottom: 1px solid var(--satli-divider); }
 .satli-achievement:last-child { border-bottom: 0; }
-.satli-achievement-id { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; margin-bottom: 8px; }
+.satli-achievement-id { margin-bottom: 5px; padding-right: 36px; user-select: text; }
 .satli-achievement-id code { color: var(--satli-muted); font: 11px/1.5 Consolas, monospace; overflow-wrap: anywhere; }
-.satli-achievement-id > .satli-button { width: 32px; min-height: 32px; }
+.satli-achievement-id > .satli-button { position: absolute; top: 6px; right: 0; width: 32px; min-height: 32px; }
+.satli-achievement-text { user-select: text; }
 .satli-achievement strong { display: block; font-size: 15px; font-weight: 500; overflow-wrap: anywhere; }
 .satli-achievement p { margin-top: 6px; font-size: 13px; color: var(--satli-muted); line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
 .satli-achievement-text.has-reference { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
 .satli-reference { border-left: 1px solid var(--satli-divider); padding-left: 20px; }
-.satli-reference > span { display: block; margin-bottom: 6px; font-size: 9px; letter-spacing: 1px; color: var(--satli-muted); }
 .satli-reference strong { font-size: 13px; color: var(--satli-muted); }
 .satli-reference p { font-size: 12px; }
-.satli-achievement.is-editing { padding: 16px; margin: 16px -16px 0; border: 1px solid var(--satli-outline); border-radius: 16px; background: var(--satli-container); }
+.satli-achievement.is-editing { padding: 14px; border-left: 2px solid var(--satli-primary); background: var(--satli-container); }
 .satli-achievement.is-editing > .satli-field { margin-top: 12px; }
 .satli-achievement.is-editing > .satli-actions { margin-top: 16px; }
 .satli-preview-empty { padding: 32px 0; text-align: center; }
-@container (max-width: 860px) {
+@container satli-workspace (max-width: 810px) {
+  .satli-preview .satli-preview-toolbar { top: -18px; }
+}
+@container satli-workspace (max-width: 540px) {
+  .satli-preview .satli-preview-toolbar { top: -14px; }
   .satli-achievement-text.has-reference { grid-template-columns: 1fr; gap: 16px; }
   .satli-reference { border-left: 0; border-top: 1px solid var(--satli-divider); padding: 12px 0 0; }
 }

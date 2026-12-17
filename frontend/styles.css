@@ -1,19 +1,21 @@
 .satli-lite-panel, .satli-lite-library-button {
-  --satli-surface: #171d25;
-  --satli-container: #1e2630;
-  --satli-container-high: #293441;
-  --satli-primary: #77baf0;
-  --satli-accent: #2779b5;
-  --satli-on-primary: #f4f9fe;
-  --satli-primary-container: #243e53;
-  --satli-on-primary-container: #d3eaff;
-  --satli-text: #e0e6ed;
-  --satli-muted: #9eacbb;
-  --satli-outline: #3c4959;
-  --satli-divider: #2e3844;
+  --satli-surface: #1b1e27;
+  --satli-rail: #151820;
+  --satli-container: #222631;
+  --satli-container-high: #2c3240;
+  --satli-primary: #b3baff;
+  --satli-accent: #a3adff;
+  --satli-on-primary: #151935;
+  --satli-primary-container: #2c3352;
+  --satli-on-primary-container: #e5e7ff;
+  --satli-text: #f0f2f8;
+  --satli-muted: #a6afc3;
+  --satli-on: #74d9be;
+  --satli-outline: #404658;
+  --satli-divider: #303441;
   --satli-error: #efa6a6;
   color: var(--satli-text);
-  font: 14px/1.5 "Motiva Sans", "Noto Sans", "Microsoft YaHei UI", sans-serif;
+  font: 14px/1.55 "Segoe UI Variable", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif;
   color-scheme: dark;
 }
 .satli-lite-panel *, .satli-lite-panel *::before, .satli-lite-panel *::after { box-sizing: border-box; }
@@ -27,7 +29,6 @@
 .satli-lite-panel a:hover { text-decoration: underline; }
 .satli-lite-panel a .satli-icon { width: 14px; height: 14px; }
 .satli-icon { display: block; flex: none; }
-.satli-eyebrow { display: block; font-size: 12px; color: var(--satli-muted); letter-spacing: .4px; }
 .satli-muted { color: var(--satli-muted); font-size: 12px; }
 .satli-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .satli-lite-panel .satli-button {
@@ -45,13 +46,13 @@
 .satli-lite-panel .satli-button--text { padding: 0 12px; }
 .satli-lite-panel .satli-button--icon { width: 36px; padding: 0; }
 .satli-lite-panel .satli-button:hover:not(:disabled) { border-color: #536478; background: #334151; }
-.satli-lite-panel .satli-button--filled:hover:not(:disabled) { border-color: #3087c4; background: #3087c4; }
+.satli-lite-panel .satli-button--filled:hover:not(:disabled) { border-color: #bbc2ff; background: #bbc2ff; }
 .satli-lite-panel .satli-button--outlined:hover:not(:disabled),
 .satli-lite-panel .satli-button--text:hover:not(:disabled),
 .satli-lite-panel .satli-button--icon:hover:not(:disabled) { background: var(--satli-container-high); color: var(--satli-text); }
 .satli-lite-panel .satli-button--text:hover:not(:disabled), .satli-lite-panel .satli-button--icon:hover:not(:disabled) { border-color: transparent; }
 .satli-lite-panel .satli-button:active:not(:disabled) { background: #253240; }
-.satli-lite-panel .satli-button--filled:active:not(:disabled) { background: #206a9e; }
+.satli-lite-panel .satli-button--filled:active:not(:disabled) { background: #929ef9; }
 .satli-lite-panel .satli-button:disabled { opacity: .42; cursor: default; }
 .satli-lite-panel button:focus-visible, .satli-lite-panel a:focus-visible,
 .satli-lite-library-button:focus-visible { outline: 2px solid var(--satli-primary); outline-offset: 3px; }
@@ -111,7 +112,7 @@
   display: block; flex: none; width: 16px; height: 16px;
   border-radius: 50%; background: var(--satli-muted); transition: transform 140ms ease, background-color 140ms ease;
 }
-.satli-switch input:checked + .satli-switch-track { border-color: var(--satli-accent); background: var(--satli-accent); }
+.satli-switch input:checked + .satli-switch-track { border-color: var(--satli-on); background: var(--satli-on); }
 .satli-switch input:checked + .satli-switch-track .satli-switch-thumb { background: var(--satli-on-primary); transform: translateX(18px); }
 .satli-switch input:focus-visible + .satli-switch-track { outline: 2px solid var(--satli-primary); outline-offset: 3px; }
 .satli-switch-row.is-disabled { cursor: default; }
@@ -140,8 +141,8 @@
 .satli-show-more { width: 100%; margin-top: 8px !important; }
 .satli-lite-library-button {
   align-self: center; display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0;
-  min-height: 36px; margin: 0 12px; padding: 0 14px; border: 1px solid #3f6582;
-  border-radius: 6px; background: #243e53; background-image: none; color: #d3eaff;
+  min-height: 36px; margin: 0 12px; padding: 0 14px; border: 1px solid var(--satli-outline);
+  border-radius: 6px; background: var(--satli-primary-container); background-image: none; color: var(--satli-on-primary-container);
   cursor: pointer; box-shadow: none; transition: background-color 140ms ease;
 }
 .satli-lite-library-button:hover { background: #2f506b; }

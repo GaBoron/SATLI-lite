@@ -2,6 +2,7 @@ import { CatalogSnapshot, PluginUpdate, Settings, TranslationDocument, ViewState
 import { PLUGIN_VERSION } from '../.generated/version';
 import { SteamLibrarySnapshot } from '../shared/steam_library_types';
 import { catalogLibraryApps } from './steam_library';
+import type { DesktopLibrary } from '../shared/library_types';
 
 type BackendSnapshot = Pick<ViewState, 'state' | 'catalog' | 'update'>;
 
@@ -95,7 +96,8 @@ export class PluginRuntime {
     this.externalPolling = true;
     const work = this.queue.then(async () => {
       if (this.disposed) return;
-      const result = await rpc<{ changed: boolean; revision?: string }>(backend.pollExternalRequests());
+      const result = await rpc<{ changed: boolean; revision?: string; library: DesktopLibrary }>(backend.pollExternalRequests());
+      this.updateDesktop(result.library);
       // A previous response may have been lost after saving an import. The
       // state generation also reconciles that change on the next good poll.
       if (result.changed || (result.revision !== undefined && result.revision !== this.externalRevision)) {
@@ -110,12 +112,29 @@ export class PluginRuntime {
       await work;
       this.externalFailed = false;
     } catch {
+      this.updateDesktop({ phase: 'offline' });
       if (!this.externalFailed) console.warn('SATLI lite external request polling failed');
       this.externalFailed = true;
     } finally {
       this.externalPolling = false;
     }
   }
+
+  private updateDesktop(desktop: DesktopLibrary): void {
+    if (JSON.stringify(this.view.desktop) !== JSON.stringify(desktop)) this.publish({ desktop });
+  }
+
+  refreshDesktop = (): Promise<void> => this.perform('publish desktop library', '请求更新共享清单', async () => {
+    try {
+      this.updateDesktop(await rpc<DesktopLibrary>(backend.refreshDesktopLibrary()));
+    } catch (error) {
+      this.updateDesktop({ phase: 'failed' });
+      throw error;
+    }
+  });
+
+  // Read the local document without changing the global operation banner on every selection.
+  readLocal = (appId: string): Promise<TranslationDocument> => rpc(backend.exportTranslation(appId));
 
   private async perform<T>(workflow: string, label: string, operation: () => Promise<T>, applied = false): Promise<T> {
     const work = this.queue.then(async () => {
@@ -125,7 +144,10 @@ export class PluginRuntime {
         const result = await operation();
         const snapshot = await rpc<BackendSnapshot>(backend.getState());
         this.publish({ ...snapshot, libraryAppIds: this.libraryApps(snapshot), message: `${label}完成`, messageTone: 'success' });
-        if (applied) await this.onApplied?.();
+        if (applied) {
+          this.updateDesktop({ phase: 'waiting' });
+          await this.onApplied?.();
+        }
         return result;
       } catch (error) {
         this.publish({ message: error instanceof Error ? error.message : '操作失败', messageTone: 'error' });
@@ -154,13 +176,31 @@ export class PluginRuntime {
     return apps;
   });
   preview = (appId: string, variantId: string): Promise<TranslationDocument> => this.perform('preview translation', '下载预览', () => rpc(backend.previewTranslation(appId, variantId)));
-  install = (appId: string, variantId: string, language: string): Promise<unknown> => this.perform('apply translation', '应用翻译', () => rpc(backend.installTranslation(appId, variantId, language)), true);
-  toggle = (appId: string, enabled: boolean): Promise<unknown> => this.perform('toggle translation', enabled ? '启用翻译' : '恢复原文', () => rpc(backend.toggleTranslation(appId, enabled)), true);
-  restore = (appId: string): Promise<unknown> => this.perform('restore previous translation', '恢复上一版', () => rpc(backend.restoreTranslation(appId)), true);
+  // Polling and writes share the queue. Compare after earlier desktop imports have finished.
+  private changeApp(appId: string, revision: string | undefined, label: string, write: () => Promise<unknown>) {
+    return this.perform('change translation', label, async () => {
+      if (this.externalFailed) {
+        const snapshot = await rpc<BackendSnapshot>(backend.getState());
+        this.publish({ ...snapshot, libraryAppIds: this.libraryApps(snapshot) });
+      }
+      if (this.view.state.apps[appId]?.revision !== revision) throw new Error('译本已变化，请查看最新内容后重试。');
+      return rpc(write());
+    }, true);
+  }
+
+  install = (appId: string, variantId: string, language: string, revision: string | undefined) =>
+    this.changeApp(appId, revision, '应用翻译', () => backend.installTranslation(appId, variantId, language));
+  toggle = (appId: string, enabled: boolean) =>
+    this.changeApp(appId, this.view.state.apps[appId]?.revision, enabled ? '启用翻译' : '恢复原文',
+      () => backend.toggleTranslation(appId, enabled));
+  restore = (appId: string, revision: string) =>
+    this.changeApp(appId, revision, '恢复上一版', () => backend.restoreTranslation(appId));
   configure = (settings: Partial<Settings>): Promise<unknown> => this.perform('save settings', '保存设置', () => rpc(backend.configure(JSON.stringify(settings))), true);
-  import = (text: string, language: string): Promise<unknown> => this.perform('import translation', '导入翻译', () => rpc(backend.importTranslation(text, language)), true);
+  import = (appId: string, text: string, language: string, revision: string | undefined) =>
+    this.changeApp(appId, revision, '导入翻译', () => backend.importTranslation(text, language));
   export = (appId: string): Promise<TranslationDocument> => this.perform('export translation', '导出翻译', () => rpc(backend.exportTranslation(appId)));
-  edit = (appId: string, apiName: string, name: string, description: string): Promise<unknown> => this.perform('edit translation', '保存编辑', () => rpc(backend.editTranslation(appId, apiName, name, description)), true);
+  edit = (appId: string, apiName: string, name: string, description: string, revision: string) =>
+    this.changeApp(appId, revision, '保存编辑', () => backend.editTranslation(appId, apiName, name, description));
   checkUpdate = (): Promise<PluginUpdate> => this.perform('check plugin update', '检查插件更新', () => rpc(backend.checkPluginUpdate()));
   installUpdate = (): Promise<PluginUpdate> => this.perform('install plugin update', '安装插件更新', () => rpc(backend.installPluginUpdate()));
 
@@ -172,7 +212,7 @@ export class PluginRuntime {
         if (this.disposed) return;
         const variant = this.view.catalog.catalog.games[entry.app_id]?.variants[entry.variant_id];
         if (entry.enabled && !entry.local_edits && variant?.json && variantIdentity(variant) !== installedIdentity(entry)) {
-          try { await this.install(entry.app_id, entry.variant_id, entry.language); } catch { /* Keep previous translation. */ }
+          try { await this.install(entry.app_id, entry.variant_id, entry.language, entry.revision); } catch { /* Keep previous translation. */ }
         }
       }
     }
