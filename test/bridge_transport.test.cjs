@@ -1,12 +1,6 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const fs = require('node:fs');
-const ts = require('typescript');
-
-require.extensions['.ts'] = (module, filename) => {
-  const source = fs.readFileSync(filename, 'utf8');
-  module._compile(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, filename);
-};
+require('./register_typescript.cjs')();
 const { createBridgeSnapshotLoader } = require('../shared/bridge_transport.ts');
 
 function manifest(token, chunks, bytes = Buffer.byteLength(chunks.join(''))) {
