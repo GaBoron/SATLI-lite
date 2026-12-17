@@ -20,6 +20,11 @@ interface SchemaQueryClient {
   setQueryData(key: readonly unknown[], data: unknown, options: { updatedAt: number }): unknown;
 }
 
+function isAchievementSchemaKey(key: readonly unknown[]): boolean {
+  return Array.isArray(key) && key[0] === 'achievements'
+    && (key[2] === 'schema' || key[2] === 'schema_v2');
+}
+
 export function installAchievementSchemaCache(translator: SchemaTranslator): () => void {
   const client = findModuleExport(value => value
     && typeof value.getQueryCache === 'function'
@@ -31,18 +36,18 @@ export function installAchievementSchemaCache(translator: SchemaTranslator): () 
 
   const cache = client.getQueryCache();
   const applied = new Map<SchemaQuery, { original: unknown; translated: unknown }>();
-  let writing = false;
+  // setQueryData can synchronously notify subscribers about other queries too.
+  const writing = new Set<SchemaQuery>();
   const write = (query: SchemaQuery, data: unknown): unknown => {
-    writing = true;
+    writing.add(query);
     try {
       return client.setQueryData(query.queryKey, data, { updatedAt: query.state.dataUpdatedAt });
     } finally {
-      writing = false;
+      writing.delete(query);
     }
   };
   const reconcile = (query: SchemaQuery, refresh = false): void => {
-    const key = query.queryKey[2];
-    if (writing || query.queryKey[0] !== 'achievements' || (key !== 'schema' && key !== 'schema_v2')) return;
+    if (!isAchievementSchemaKey(query.queryKey) || writing.has(query)) return;
     const previous = applied.get(query);
     const current = query.state.data;
     if (!refresh && previous?.translated === current) return;

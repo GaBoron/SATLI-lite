@@ -34,8 +34,10 @@ export function installSteamApiOverrides(
     translateAchievementCollection(controller, args[0], result))) {
     activePaths.push('session history');
   }
-  if (wrapPromiseResult(apps, 'GetCachedAppDetails', cleanups, (args, result) =>
-    translateCachedAppDetails(controller, args[0], result))) {
+  // Newer clients load details through App.GetCachedDetails and expose appDetailsCache below.
+  if (typeof apps.GetCachedAppDetails === 'function'
+    && wrapPromiseResult(apps, 'GetCachedAppDetails', cleanups, (args, result) =>
+      translateCachedAppDetails(controller, args[0], result))) {
     activePaths.push('native app-details cache');
   }
   if (wrapRegistration(apps, 'RegisterForAppDetails', cleanups, controller)) {
@@ -45,7 +47,8 @@ export function installSteamApiOverrides(
   let attachedAppDetailsCache: MutableApi | undefined;
   const attachAppDetailsCache = () => {
     const appDetailsCache = (window as any).appDetailsCache as MutableApi | undefined;
-    if (!appDetailsCache || appDetailsCache === attachedAppDetailsCache) {
+    if (!appDetailsCache || appDetailsCache === attachedAppDetailsCache
+      || typeof appDetailsCache.GetCachedDataForApp !== 'function') {
       return;
     }
     attachedAppDetailsCache = appDetailsCache;
