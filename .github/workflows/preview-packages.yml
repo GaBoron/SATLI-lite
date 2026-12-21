@@ -1,0 +1,73 @@
+name: Preview packages and tests
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    name: SATLI Lite checks and preview
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out sources
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Run existing tests
+        run: npm test
+
+      - name: Type-check the plugin
+        run: npm run typecheck
+
+      - name: Build and verify the Millennium plugin
+        run: npm run build
+
+      - name: Set preview artifact name
+        if: github.event_name != 'pull_request'
+        id: preview
+        shell: pwsh
+        run: |
+          $sha = $env:GITHUB_SHA.Substring(0, 7)
+          "name=satli-lite-$sha" >> $env:GITHUB_OUTPUT
+
+      # Keep the official plugin filename inside the downloadable ZIP.
+      # Do not upload the generated updater payload or publish a Release.
+      - name: Upload preview
+        if: github.event_name != 'pull_request'
+        id: upload
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.preview.outputs.name }}
+          path: dist/satli-lite.star
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Link to the preview
+        if: github.event_name != 'pull_request'
+        env:
+          ARTIFACT_NAME: ${{ steps.preview.outputs.name }}
+          ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
+        shell: pwsh
+        run: |
+          "### SATLI Lite preview" >> $env:GITHUB_STEP_SUMMARY
+          "" >> $env:GITHUB_STEP_SUMMARY
+          "[$env:ARTIFACT_NAME.zip]($env:ARTIFACT_URL)" >> $env:GITHUB_STEP_SUMMARY
+          "" >> $env:GITHUB_STEP_SUMMARY
+          "Extract satli-lite.star and place it in Steam's millennium/plugins directory. GitHub sign-in is required. This download expires after 14 days." >> $env:GITHUB_STEP_SUMMARY
