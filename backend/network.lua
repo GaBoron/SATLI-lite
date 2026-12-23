@@ -9,9 +9,9 @@ function M.base(value)
     return value:sub(-1) == "/" and value or value .. "/"
 end
 
-function M.get(url, maximum, allow_missing)
+function M.get(url, maximum, allow_missing, timeout)
     local response = http.get(url, {
-        timeout = 25, follow_redirects = true, verify_ssl = true,
+        timeout = timeout or 25, follow_redirects = true, verify_ssl = true,
         user_agent = "SATLI-lite", headers = { ["Accept"] = "application/json" },
     })
     assert(response, "网络请求失败，请检查 Millennium 的网络与代理设置")

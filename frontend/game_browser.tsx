@@ -1,21 +1,38 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { ViewState } from '../shared/library_types';
+import { buildArtworkCandidates, getLocalAppArtworkUrls, getRemoteArtwork, isArtworkSettled, requestArtwork, subscribeArtwork } from './steam_artwork';
 import { incompleteLibraryScan } from './steam_library';
 import { Button, Icon, SearchField } from './ui_controls';
 
 export const GameArtwork = memo(function GameArtwork({ id, cover = false }: { id: string; cover?: boolean }) {
-  const [failed, setFailed] = useState(false);
-  const src = useMemo(() => {
-    try {
-      const store = window.appStore;
-      // Steam returns its store subclass, while the SDK declares the base overview.
-      const game = store?.GetAppOverviewByAppID(Number(id)) as Parameters<typeof store.GetIconURLForApp>[0] | null;
-      if (!game) return;
-      return cover ? store.GetVerticalCapsuleURLForApp(game) : store.GetIconURLForApp(game);
-    } catch { return undefined; }
-  }, [id, cover]);
+  const [failed, setFailed] = useState<{ key: string; urls: Set<string> }>(() => ({ key: `${id}:${cover}`, urls: new Set() }));
+  const [, setVersion] = useState(0);
+  const key = `${id}:${cover}`;
+  const failedUrls = failed.key === key ? failed.urls : new Set<string>();
+  const localUrls = useMemo(() => getLocalAppArtworkUrls(id, cover), [id, cover]);
+  const localExhausted = localUrls.every(url => failedUrls.has(url));
+
+  useEffect(() => {
+    if (!localExhausted) return;
+    const unsubscribe = subscribeArtwork(id, () => setVersion(value => value + 1));
+    requestArtwork(id, cover);
+    return unsubscribe;
+  }, [id, cover, localExhausted]);
+
+  const remote = localExhausted ? getRemoteArtwork(id) : undefined;
+  const coverFallbackReady = cover && localExhausted && isArtworkSettled(id, true);
+  const candidates = buildArtworkCandidates(id, cover, remote, coverFallbackReady);
+  const src = candidates.find(url => !failedUrls.has(url));
+  const markFailed = (url: string) => {
+    setFailed(current => {
+      const next = current.key === key ? new Set(current.urls) : new Set<string>();
+      next.add(url);
+      return { key, urls: next };
+    });
+  };
+
   return <span className={cover ? 'satli-cover' : 'satli-game-icon'}>
-    {src && !failed ? <img loading="lazy" src={src} alt="" onError={() => setFailed(true)} /> : <Icon name="trophy" />}
+    {src ? <img loading="lazy" src={src} alt="" onError={() => markFailed(src)} /> : <Icon name="trophy" />}
   </span>;
 });
 

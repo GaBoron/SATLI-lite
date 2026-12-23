@@ -5,6 +5,7 @@ local catalog = require("catalog")
 local translations = require("translations")
 local updater = require("updater")
 local steam_library = require("steam_library")
+local steam_artwork = require("steam_artwork")
 local external_requests = require("external_requests")
 
 local function response(workflow, operation)
@@ -29,6 +30,19 @@ end
 ---@return string
 function getInstalledGames()
     return response("scan installed games", steam_library.scan)
+end
+
+---@ffi
+---@param ids_json string
+---@param include_covers boolean
+---@return string
+function getAppArtwork(ids_json, include_covers)
+    -- Artwork loads opportunistically as lists render; keep RPC quiet on repeated scrolls.
+    local ok, result = pcall(function()
+        return steam_artwork.lookup(ids_json, include_covers, state.get().settings.language)
+    end)
+    return json.encode(ok and { ok = true, data = result }
+        or { ok = false, error = tostring(result) })
 end
 
 ---@ffi

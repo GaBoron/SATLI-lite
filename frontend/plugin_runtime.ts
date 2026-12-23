@@ -1,6 +1,7 @@
 import { CatalogSnapshot, PluginUpdate, Settings, TranslationDocument, ViewState, unwrapFfi, variantIdentity, installedIdentity } from '../shared/library_types';
 import { PLUGIN_VERSION } from '../.generated/version';
 import { SteamLibrarySnapshot } from '../shared/steam_library_types';
+import { clearArtworkFailures } from './steam_artwork';
 import { catalogLibraryApps } from './steam_library';
 import type { DesktopLibrary } from '../shared/library_types';
 
@@ -163,6 +164,7 @@ export class PluginRuntime {
 
   refresh = (): Promise<CatalogSnapshot> => this.perform('refresh catalog', '刷新翻译库', () => rpc(backend.refreshCatalog()));
   refreshBrowser = (): Promise<CatalogSnapshot> => this.perform('refresh game list', '刷新列表', async () => {
+    clearArtworkFailures();
     try { await this.readInstalledGames(); } catch { /* Retain the cached installation list and its warning. */ }
     this.refreshLibraryMembership();
     return rpc(backend.refreshCatalog());

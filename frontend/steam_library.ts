@@ -2,13 +2,23 @@ import { CatalogSnapshot } from '../shared/library_types';
 import { SteamLibrarySnapshot } from '../shared/steam_library_types';
 import { findModuleExport } from 'millennium';
 
-type LibraryStore = Pick<Window['appStore'], 'GetAppOverviewByAppID'>;
+type LibraryStore = Pick<
+  Window['appStore'],
+  'GetAppOverviewByAppID' | 'GetIconURLForApp' | 'GetVerticalCapsuleURLForApp'
+>;
 
-export function catalogLibraryApps(appIds: string[]): string[] | undefined {
+export function getAppStore(): LibraryStore | undefined {
   try {
     // Plugin globals and Steam's main window need not share the same Window.
     const store = window.appStore ?? findModuleExport(value => value && typeof value.GetAppOverviewByAppID === 'function') as LibraryStore | undefined;
-    if (!store || typeof store.GetAppOverviewByAppID !== 'function') return undefined;
+    return store && typeof store.GetAppOverviewByAppID === 'function' ? store : undefined;
+  } catch { return undefined; }
+}
+
+export function catalogLibraryApps(appIds: string[]): string[] | undefined {
+  try {
+    const store = getAppStore();
+    if (!store) return undefined;
     // This is the same membership flag Steam uses for appStore.allApps.
     // Keep games in the local library even when they have not been installed.
     return appIds.filter(id => store.GetAppOverviewByAppID(Number(id))?.visible_in_game_list === true);
