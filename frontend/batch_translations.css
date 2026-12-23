@@ -1,0 +1,604 @@
+.satli-batch-page {
+  padding-inline: max(24px, (100% - 920px) / 2);
+}
+
+.satli-batch {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  container: satli-batch / inline-size;
+}
+
+.satli-batch-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.satli-batch-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+}
+
+.satli-batch-heading h2 {
+  font-size: 22px;
+}
+
+.satli-lite-panel .satli-batch-lang {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 2px 10px;
+  margin: 0;
+  border: 1px solid var(--satli-outline);
+  border-radius: 999px;
+  background: var(--satli-container);
+  color: var(--satli-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  appearance: none;
+  transition: color 120ms ease, border-color 120ms ease, background-color 120ms ease;
+}
+
+.satli-lite-panel .satli-batch-lang:hover {
+  border-color: var(--satli-primary);
+  color: var(--satli-text);
+  background: var(--satli-container-high);
+}
+
+.satli-batch-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.satli-lite-panel .satli-batch-stat {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  padding: 14px 16px;
+  margin: 0;
+  border: 1px solid var(--satli-divider);
+  border-radius: 8px;
+  background: var(--satli-container);
+  color: var(--satli-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: none;
+  appearance: none;
+  overflow: hidden;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.satli-lite-panel .satli-batch-stat::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: transparent;
+  transition: background-color 140ms ease;
+}
+
+.satli-lite-panel .satli-batch-stat:hover {
+  border-color: var(--satli-outline);
+  background: var(--satli-container-high);
+}
+
+.satli-lite-panel .satli-batch-stat.is-active {
+  border-color: var(--satli-primary);
+  background: var(--satli-primary-container);
+}
+
+.satli-lite-panel .satli-batch-stat.is-primary.is-active::before { background: var(--satli-primary); }
+.satli-lite-panel .satli-batch-stat.is-ok.is-active { border-color: #74d9be80; background: #1d3231; }
+.satli-lite-panel .satli-batch-stat.is-ok.is-active::before { background: var(--satli-on); }
+.satli-lite-panel .satli-batch-stat.is-warn.is-active { border-color: #ebcba480; background: #352c22; }
+.satli-lite-panel .satli-batch-stat.is-warn.is-active::before { background: #ebcba4; }
+.satli-lite-panel .satli-batch-stat.is-neutral.is-active::before { background: var(--satli-muted); }
+
+.satli-batch-stat-label {
+  color: var(--satli-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.satli-batch-stat strong {
+  font-size: 26px;
+  font-weight: 650;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.satli-batch-stat.is-primary strong { color: var(--satli-primary); }
+.satli-batch-stat.is-ok strong { color: var(--satli-on); }
+.satli-batch-stat.is-warn strong { color: #ebcba4; }
+
+.satli-batch-stat small {
+  color: var(--satli-muted);
+  font-size: 11px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.satli-batch-coverage {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px;
+  border: 1px solid var(--satli-divider);
+  border-radius: 8px;
+  background: var(--satli-rail);
+}
+
+.satli-batch-coverage-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--satli-muted);
+}
+
+.satli-batch-coverage-head strong {
+  color: var(--satli-text);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.satli-batch-coverage-head strong small {
+  margin-left: 8px;
+  color: var(--satli-on);
+  font-weight: 600;
+}
+
+.satli-batch-bar {
+  display: flex;
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--satli-container-high);
+  overflow: hidden;
+  gap: 1px;
+}
+
+.satli-batch-bar.is-large {
+  height: 10px;
+}
+
+.satli-batch-bar-seg {
+  display: block;
+  height: 100%;
+  transition: width 220ms ease;
+}
+
+.satli-batch-bar-seg.is-ok { background: var(--satli-on); }
+.satli-batch-bar-seg.is-primary { background: var(--satli-primary); }
+.satli-batch-bar-seg.is-warn { background: #ebcba4; }
+.satli-batch-bar-seg.is-error { background: var(--satli-error); }
+.satli-batch-bar-seg.is-muted { background: #5a647a; }
+
+.satli-batch-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: 11px;
+  color: var(--satli-muted);
+}
+
+.satli-batch-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.satli-batch-legend-item b {
+  color: var(--satli-text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.satli-batch-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.satli-batch-dot.is-ok { background: var(--satli-on); }
+.satli-batch-dot.is-primary { background: var(--satli-primary); }
+.satli-batch-dot.is-warn { background: #ebcba4; }
+.satli-batch-dot.is-muted { background: #5a647a; }
+
+.satli-batch-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--satli-outline);
+  border-radius: 8px;
+  background: var(--satli-container);
+}
+
+.satli-batch-progress.is-running {
+  border-color: var(--satli-primary);
+  background: #232940;
+}
+
+.satli-batch-progress.is-done {
+  border-color: #74d9be60;
+}
+
+.satli-batch-progress.has-error {
+  border-color: #efa6a660;
+}
+
+.satli-batch-progress-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.satli-batch-progress-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.satli-batch-progress-title .satli-icon {
+  color: var(--satli-primary);
+}
+
+.satli-batch-progress.is-done .satli-batch-progress-title .satli-icon { color: var(--satli-on); }
+.satli-batch-progress.has-error .satli-batch-progress-title .satli-icon { color: var(--satli-error); }
+
+.satli-batch-progress-title > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.satli-batch-progress-title strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.satli-batch-progress-title small {
+  color: var(--satli-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.satli-batch-progress-pct {
+  font-size: 20px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: var(--satli-text);
+  flex: none;
+}
+
+.satli-batch-progress-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+
+.satli-batch-run-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  font-size: 12px;
+  color: var(--satli-muted);
+}
+
+.satli-batch-run-counts b {
+  font-variant-numeric: tabular-nums;
+}
+
+.satli-batch-run-counts .is-ok b { color: var(--satli-on); }
+.satli-batch-run-counts .is-error b { color: var(--satli-error); }
+.satli-batch-run-counts .is-primary b { color: var(--satli-primary); }
+
+.satli-batch-panel {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--satli-divider);
+  border-radius: 8px;
+  background: var(--satli-rail);
+  overflow: hidden;
+}
+
+.satli-batch-manual {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--satli-divider);
+  background: var(--satli-container);
+}
+
+.satli-batch-manual .satli-field > span {
+  color: var(--satli-text);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.satli-batch-manual .satli-field > textarea {
+  min-height: 68px;
+  font-family: Consolas, "Segoe UI Variable", monospace;
+  font-size: 13px;
+}
+
+.satli-batch-manual-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.satli-batch-manual-foot .satli-button--text {
+  min-height: 28px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+.satli-batch-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--satli-divider);
+}
+
+.satli-batch-toolbar .satli-search {
+  flex: 1 1 200px;
+}
+
+.satli-batch-subfilters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.satli-batch-subfilters .satli-filter {
+  min-height: 34px;
+}
+
+.satli-batch-actionbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--satli-divider);
+  background: var(--satli-container);
+}
+
+.satli-batch-actionbar .satli-button--filled {
+  min-height: 32px;
+  padding: 5px 14px;
+}
+
+.satli-batch-actionbar .satli-button--text {
+  min-height: 32px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+.satli-batch-list {
+  display: flex;
+  flex-direction: column;
+  padding: 0 8px;
+}
+
+.satli-batch-row {
+  display: grid;
+  grid-template-columns: auto 36px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--satli-divider);
+  transition: background-color 120ms ease;
+}
+
+.satli-batch-row:last-child {
+  border-bottom: 0;
+}
+
+.satli-batch-row:hover {
+  background: #ffffff05;
+}
+
+.satli-batch-row.is-running {
+  background: #2c335260;
+}
+
+.satli-batch-row.is-passive {
+  opacity: 0.78;
+}
+
+.satli-batch-row .satli-game-icon {
+  width: 36px;
+  height: 36px;
+}
+
+.satli-batch-row-check {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  cursor: pointer;
+}
+
+.satli-batch-row-check input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--satli-primary);
+  cursor: pointer;
+}
+
+.satli-batch-row-check input:disabled {
+  cursor: default;
+  opacity: 0.35;
+}
+
+.satli-batch-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.satli-batch-row-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.satli-batch-row-title > span {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--satli-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.satli-batch-installed {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #74d9be1a;
+  color: var(--satli-on);
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 500;
+}
+
+.satli-batch-row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  color: var(--satli-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.satli-batch-row-error {
+  color: var(--satli-error);
+  overflow-wrap: anywhere;
+}
+
+.satli-batch-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+  flex: none;
+}
+
+.satli-batch-pill .satli-icon {
+  width: 12px;
+  height: 12px;
+}
+
+.satli-batch-pill.is-primary { background: #2c3352; color: var(--satli-primary); }
+.satli-batch-pill.is-ok { background: #74d9be1f; color: var(--satli-on); }
+.satli-batch-pill.is-warn { background: #ebcba420; color: #ebcba4; }
+.satli-batch-pill.is-error { background: #efa6a622; color: var(--satli-error); }
+.satli-batch-pill.is-muted { background: var(--satli-container-high); color: var(--satli-muted); }
+
+.satli-batch-row > .satli-button--icon {
+  width: 30px;
+  min-height: 30px;
+}
+
+.satli-batch-list > .satli-show-more {
+  margin-block: 6px;
+}
+
+.satli-batch-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 36px 20px;
+  text-align: center;
+}
+
+.satli-batch-empty > .satli-icon {
+  width: 28px;
+  height: 28px;
+  color: var(--satli-muted);
+}
+
+.satli-batch-empty strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.satli-batch-empty p {
+  max-width: 420px;
+  color: var(--satli-muted);
+  font-size: 12px;
+}
+
+@container satli-batch (max-width: 720px) {
+  .satli-batch-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container satli-batch (max-width: 480px) {
+  .satli-batch-row {
+    grid-template-columns: auto 32px minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+
+  .satli-batch-row .satli-game-icon {
+    width: 32px;
+    height: 32px;
+  }
+
+  .satli-batch-row > .satli-button--icon {
+    display: none;
+  }
+
+  .satli-batch-actionbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .satli-batch-actionbar .satli-actions {
+    justify-content: flex-end;
+  }
+}
+
+@container satli-batch (max-width: 340px) {
+  .satli-batch-stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

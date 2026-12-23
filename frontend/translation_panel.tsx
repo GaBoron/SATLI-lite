@@ -62,9 +62,8 @@ export function TranslationPanel({ runtime, initialAppId = '', onClose, onExpand
           <Button icon="refresh" disabled={view.busy} onClick={() => { void runtime.refreshBrowser().catch(() => undefined); }}>刷新列表</Button>
         </section>}
     </div>
-    <div hidden={page !== 'batch'} className="satli-page satli-settings">
-      <h2>批量处理</h2>
-      <BatchTranslations runtime={runtime} />
+    <div hidden={page !== 'batch'} className="satli-page satli-batch-page">
+      <BatchTranslations runtime={runtime} onSelect={revealGame} onSettings={() => setPage('settings')} />
     </div>
     {page === 'sync' && <DesktopLibraryPanel runtime={runtime} view={view} onSelect={revealGame} />}
     <div hidden={page !== 'settings'} className="satli-page satli-settings">
