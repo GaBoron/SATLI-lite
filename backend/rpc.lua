@@ -46,10 +46,11 @@ function getAppArtwork(ids_json, include_covers)
 end
 
 ---@ffi
+---@param diagnostics string
 ---@return string
-function pollExternalRequests()
+function pollExternalRequests(diagnostics)
     -- Polling is frequent; report failures without logging every heartbeat.
-    local ok, result = pcall(external_requests.poll)
+    local ok, result = pcall(external_requests.poll, diagnostics)
     return json.encode(ok and { ok = true, data = result }
         or { ok = false, error = "外部请求队列不可用，请检查目录权限与插件日志" })
 end

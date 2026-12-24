@@ -27,6 +27,8 @@
 
 心跳缺失、超过 15 秒、时间明显在未来或 `accepting_requests` 为假时，客户端应显示“插件当前不可用／请求等待处理”，保留同一请求等待恢复。文件记录不能独立证明 Steam 进程仍存活，也不能区分前端繁忙、插件未启用和异常退出：客户端应结合本机 Steam 进程检测显示“Steam 未运行”；Steam 正在运行但没有有效心跳时提示检查插件启用状态。不要仅凭旧文件宣称 lite 正在运行或已被停用。
 
+前端可在心跳的 `display` 对象中提供本次加载以来的累计显示统计。`activity_hook` 和 `notification_hook` 表示动态构建和通知回调是否已挂接。`activity_maps` 统计动态映射构建次数，`activity_reads`、`cache_reads` 和 `notifications` 分别统计动态查询、动态缓存读取和通知调用次数，对应的 `activity_changed`、`cache_changed` 和 `notifications_changed` 统计实际改写次数。`errors` 统计显示处理异常。一次解锁可能触发多次调用，调用次数不能用作解锁数量。缺少 `display` 时仍可使用请求接口。
+
 ## 文件提交与结果查询
 
 | 路径 | 写入方与用途 |

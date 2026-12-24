@@ -1,3 +1,4 @@
+import { recordNotification, displayDiagnostics } from './display_diagnostics';
 import { definePlugin } from 'millennium';
 import { DisplayOverrideController } from '../shared/display_override';
 import { createBridgeSnapshotLoader } from '../shared/bridge_transport';
@@ -16,8 +17,8 @@ export function getTranslationLanguage(): string { return 'satli'; }
 /** @ffi */
 export const achievementToast = {
   translate(appId: number, achievement: Record<string, unknown>): Record<string, unknown> {
-    try { return controller?.translateAchievement(appId, achievement) ?? achievement; }
-    catch { console.warn('SATLI lite achievement notification transform failed'); return achievement; }
+    try { return recordNotification(achievement, controller?.translateAchievement(appId, achievement) ?? achievement); }
+    catch { displayDiagnostics.errors++; console.warn('SATLI lite achievement notification transform failed'); return achievement; }
   },
 };
 

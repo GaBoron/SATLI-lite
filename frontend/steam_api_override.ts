@@ -1,3 +1,4 @@
+import { displayDiagnostics, recordNotification } from './display_diagnostics';
 import { DisplayOverrideController } from '../shared/display_override';
 import { watchActivityStore } from './steam_activity';
 import { installAchievementSchemaCache } from './steam_achievement_schema';
@@ -85,6 +86,8 @@ export function installSteamApiOverrides(
       return false;
     }
     attachedGameSessions = gameSessions;
+    displayDiagnostics.notification_hook = true;
+    cleanups.push(() => { displayDiagnostics.notification_hook = false; });
     console.debug('SATLI attached to Steam in-game achievement notifications');
     return true;
   };
@@ -127,7 +130,7 @@ function wrapAchievementNotifications(
   }
   const wrapped = (callback: (notification: any) => void) =>
     original.call(api, (notification: any) => {
-      callback(translateAchievementNotification(controller, notification));
+      callback(recordNotification(notification, translateAchievementNotification(controller, notification)));
     });
   try {
     api[name] = wrapped;

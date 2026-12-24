@@ -1,3 +1,4 @@
+import { displayDiagnostics as stats } from './display_diagnostics';
 import {
   type AchievementTranslator,
   translateAchievementGroups,
@@ -34,6 +35,7 @@ export function translateCachedAppDetails(
     });
     return changed ? JSON.stringify(translated) : result;
   } catch {
+    stats.errors++;
     console.warn('SATLI lite could not translate Steam cached app details');
     return result;
   }
@@ -51,6 +53,7 @@ export function translateLoadedAppDetailsCache(
   try {
     return translateCachedField(translator, appId, field, result);
   } catch {
+    stats.errors++;
     console.warn('SATLI lite could not translate Steam library cache');
     return result;
   }
@@ -60,6 +63,7 @@ export function translateAchievementMapCache(
   translator: AchievementTranslator,
   data: string,
 ): string {
+  stats.cache_reads++;
   const appMaps = JSON.parse(data);
   if (!Array.isArray(appMaps)) {
     return data;
@@ -90,6 +94,7 @@ export function translateAchievementMapCache(
   if (!changed) {
     return data;
   }
+  stats.cache_changed++;
   console.debug('SATLI translated Steam achievement activity cache');
   return JSON.stringify(translatedApps);
 }

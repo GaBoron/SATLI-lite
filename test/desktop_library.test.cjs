@@ -24,7 +24,12 @@ test('desktop imports invalidate queued edits and pending first installs', async
     getInstalledGames: async () => ({ ok: true, data: { apps: [] } }),
     editTranslation: write,
     installTranslation: write,
-    pollExternalRequests: async () => {
+    pollExternalRequests: async diagnostics => {
+      assert.deepEqual(JSON.parse(diagnostics), {
+        activity_hook: false, notification_hook: false, activity_maps: 0,
+        activity_reads: 0, activity_changed: 0, cache_reads: 0, cache_changed: 0,
+        notifications: 0, notifications_changed: 0, errors: 0,
+      });
       state.apps[43] = { app_id: '43', revision: 'imported' };
       app.origin = { kind: 'external', client_id: 'satli-desktop' };
       app.revision = 'replacement';

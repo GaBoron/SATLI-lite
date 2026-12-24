@@ -54,6 +54,7 @@ test('translates fresh activity before Steam copies it, preserving raw cache ent
       for (const row of rows) map.set(row.strID, row);
     }
   }
+  const { displayDiagnostics } = require('../frontend/display_diagnostics.ts');
   const build = Activity.BuildAchievementMapFromProto;
   const map = new Map();
   const row = { strID: 'WIN', strName: 'Win', strDescription: 'First win', bHidden: true };
@@ -89,11 +90,17 @@ test('translates fresh activity before Steam copies it, preserving raw cache ent
   store.m_mapAppActivity.set(42, new Activity());
   const result = await store.MergeLatestActivityFromServer(42);
   assert.deepEqual(result, { ...row, strName: '胜利', strDescription: '首次获胜', rtUnlocked: 123 });
+  assert.equal(displayDiagnostics.activity_hook, true);
+  assert.equal(displayDiagnostics.activity_reads, 1);
+  assert.equal(displayDiagnostics.activity_changed, 1);
   assert.equal([...map.values()][0], row);
   assert.equal(row.strName, 'Win');
   const other = new Map();
   Activity.BuildAchievementMapFromProto(other, 99, [row]);
   assert.equal(other.get('WIN'), row);
+  assert.equal(displayDiagnostics.activity_reads, 2);
+  assert.equal(displayDiagnostics.activity_changed, 1);
+  assert.doesNotMatch(JSON.stringify(displayDiagnostics), /WIN|胜利|First win/);
   detach();
   assert.equal(Activity.BuildAchievementMapFromProto, build);
   assert.equal(store.MergeLatestActivityFromServer, merge);

@@ -1,3 +1,4 @@
+import { displayDiagnostics as stats } from './display_diagnostics';
 import type { AchievementTranslator } from './achievement_payload';
 
 type Method = (...args: any[]) => any;
@@ -7,22 +8,29 @@ type AchievementMap = Map<string, unknown>;
 // Steam builds the live feed from server data before saving achievementmap.
 // Events copy individual lookups, while cache serialization iterates the raw entries.
 export function watchActivityStore(translator: AchievementTranslator, cleanups: Array<() => void>) {
+  function reportFailure(message: string) {
+    stats.errors++;
+    console.warn(message);
+  }
+
   const attached = new WeakSet<object>();
   const maps = new Set<WeakRef<AchievementMap>>();
   const lookups = new WeakMap<AchievementMap, AchievementMap['get']>();
 
   function attachLookup(map: AchievementMap, appId: number) {
+    stats.activity_maps++;
     if (lookups.has(map) || typeof map?.get !== 'function' || Object.prototype.hasOwnProperty.call(map, 'get')) return;
     const get = map.get;
     const lookup = (key: string) => {
       const value = get.call(map, key);
+      stats.activity_reads++;
       if (!value) return value;
       try {
         const translated = translator.translateAchievement(appId, value, key);
-        if (translated !== value) console.debug('SATLI lite translated live achievement activity');
+        if (translated !== value) stats.activity_changed++;
         return translated;
       } catch {
-        console.warn('SATLI lite could not translate live achievement activity');
+        reportFailure('SATLI lite could not translate live achievement activity');
         return value;
       }
     };
@@ -38,6 +46,7 @@ export function watchActivityStore(translator: AchievementTranslator, cleanups: 
       if (map && map.get === lookups.get(map)) Reflect.deleteProperty(map, 'get');
     }
     maps.clear();
+    stats.activity_hook = false;
   });
 
   function wrap(target: SteamObject, name: string, decorate: (original: Method) => Method) {
@@ -60,9 +69,10 @@ export function watchActivityStore(translator: AchievementTranslator, cleanups: 
     wrap(type, 'BuildAchievementMapFromProto', original => function (this: unknown, ...args) {
       const result = original.apply(this, args);
       try { attachLookup(args[0], args[1]); }
-      catch { console.warn('SATLI lite could not attach to live achievement data'); }
+      catch { reportFailure('SATLI lite could not attach to live achievement data'); }
       return result;
     });
+    stats.activity_hook = true;
     console.debug('SATLI lite attached to live achievement activity');
   }
 
@@ -74,7 +84,7 @@ export function watchActivityStore(translator: AchievementTranslator, cleanups: 
       for (const name of ['MergeLatestActivityFromServer', 'MergeActivityHistory']) {
         wrap(store, name, original => function (this: any, ...args) {
           try { attachBuilder(this.m_mapAppActivity.get(args[0])); }
-          catch { console.warn('SATLI lite could not attach to the activity builder'); }
+          catch { reportFailure('SATLI lite could not attach to the activity builder'); }
           return original.apply(this, args);
         });
       }
@@ -82,7 +92,7 @@ export function watchActivityStore(translator: AchievementTranslator, cleanups: 
       attachBuilder(store.m_mapAppActivity.values().next().value);
     } catch {
       attached.add(store);
-      console.warn('SATLI lite could not attach to the Steam activity store');
+      reportFailure('SATLI lite could not attach to the Steam activity store');
     }
   };
 }

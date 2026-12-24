@@ -1,3 +1,4 @@
+import { displayDiagnostics } from './display_diagnostics';
 import { CatalogSnapshot, PluginUpdate, Settings, TranslationDocument, ViewState, unwrapFfi, variantIdentity, installedIdentity } from '../shared/library_types';
 import { PLUGIN_VERSION } from '../.generated/version';
 import { SteamLibrarySnapshot } from '../shared/steam_library_types';
@@ -97,7 +98,7 @@ export class PluginRuntime {
     this.externalPolling = true;
     const work = this.queue.then(async () => {
       if (this.disposed) return;
-      const result = await rpc<{ changed: boolean; revision?: string; library: DesktopLibrary }>(backend.pollExternalRequests());
+      const result = await rpc<{ changed: boolean; revision?: string; library: DesktopLibrary }>(backend.pollExternalRequests(JSON.stringify(displayDiagnostics)));
       this.updateDesktop(result.library);
       // A previous response may have been lost after saving an import. The
       // state generation also reconciles that change on the next good poll.

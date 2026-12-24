@@ -12,9 +12,24 @@ local running, frontend_attached = false, false
 local session = utils.uuid()
 local MAX_BATCH = 4
 
-local function runtime(accepting)
+local function display_stats(raw)
+    if type(raw) ~= "string" or #raw > 1024 then return end
+    local ok, data = pcall(json.decode, raw)
+    if not ok or type(data) ~= "table" then return end
+    local result = { activity_hook = data.activity_hook == true, notification_hook = data.notification_hook == true }
+    for _, key in ipairs({ "activity_maps", "activity_reads", "activity_changed", "cache_reads",
+        "cache_changed", "notifications", "notifications_changed", "errors" }) do
+        local count = data[key]
+        if type(count) ~= "number" or count < 0 or count > 2147483647 or count % 1 ~= 0 then return end
+        result[key] = count
+    end
+    return result
+end
+
+local function runtime(accepting, diagnostics)
     files.publish(nil, "runtime", {
         protocol = protocol.VERSION, plugin_version = version, session_id = session,
+        display = display_stats(diagnostics),
         backend_running = running, frontend_attached = frontend_attached,
         accepting_requests = accepting, heartbeat_at = os.time(), heartbeat_timeout_seconds = 15,
     })
@@ -95,7 +110,7 @@ local function receive(id)
     end
 end
 
-function M.poll()
+function M.poll(diagnostics)
     if not running then return { changed = false, library = { phase = "offline" } } end
     files.check(false)
     recover()
@@ -118,7 +133,7 @@ function M.poll()
         processed = processed + 1
         if processed >= MAX_BATCH then break end
     end
-    runtime(true)
+    runtime(true, diagnostics)
     local published = pcall(library.poll, state.get(), state.generation(), translations.export)
     if not published then logger:warn("external library snapshot unavailable") end
     return { changed = changed, revision = session .. ":" .. state.generation(),
