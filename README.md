@@ -4,6 +4,8 @@
 
 支持选择不同译本和语言、批量下载，以及本地编辑、导入导出和版本恢复。译本来自 [Steam 成就翻译库](https://github.com/GaBoron/steam-achievement-translation-library)。插件只替换成就的显示文字，不改变解锁状态、进度或图标。
 
+[![最新版本](docs/badges/release.svg)](https://github.com/GaBoron/SATLI-lite/releases/latest) [![安装指南](docs/badges/install.svg)](#安装) [![使用指南](docs/badges/guide.svg)](docs/usage.md) [![接口文档](docs/badges/api.svg)](docs/external-api.md) [![问题反馈](docs/badges/issues.svg)](https://github.com/GaBoron/SATLI-lite/issues/new) [![MIT 许可证](docs/badges/mit.svg)](LICENSE)
+
 ## 前置要求
 
 - 已安装并能正常运行的 **Steam 桌面客户端**。
