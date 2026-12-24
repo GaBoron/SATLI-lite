@@ -1,4 +1,5 @@
 import { DisplayOverrideController } from '../shared/display_override';
+import { watchActivityStore } from './steam_activity';
 import { installAchievementSchemaCache } from './steam_achievement_schema';
 import {
   translateCachedAppDetails,
@@ -44,8 +45,10 @@ export function installSteamApiOverrides(
     activePaths.push('live app details');
   }
 
+  const attachActivityStore = watchActivityStore(controller, cleanups);
   let attachedAppDetailsCache: MutableApi | undefined;
   const attachAppDetailsCache = () => {
+    attachActivityStore();
     const appDetailsCache = (window as any).appDetailsCache as MutableApi | undefined;
     if (!appDetailsCache || appDetailsCache === attachedAppDetailsCache
       || typeof appDetailsCache.GetCachedDataForApp !== 'function') {

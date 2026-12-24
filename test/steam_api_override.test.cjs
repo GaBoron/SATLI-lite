@@ -47,3 +47,55 @@ test('attaches late library cache methods without requiring the legacy native AP
   detachLegacy();
   assert.equal(apps.GetCachedAppDetails, legacy);
 });
+
+test('translates fresh activity before Steam copies it, preserving raw cache entries', async t => {
+  class Activity {
+    static BuildAchievementMapFromProto(map, id, rows) {
+      for (const row of rows) map.set(row.strID, row);
+    }
+  }
+  const build = Activity.BuildAchievementMapFromProto;
+  const map = new Map();
+  const row = { strID: 'WIN', strName: 'Win', strDescription: 'First win', bHidden: true };
+  const store = {
+    m_mapAppActivity: new Map(),
+    async MergeLatestActivityFromServer(id) {
+      const feed = this.m_mapAppActivity.get(id);
+      feed.constructor.BuildAchievementMapFromProto(map, id, [row]);
+      return { ...map.get('WIN'), rtUnlocked: 123 };
+    },
+  };
+  const merge = store.MergeLatestActivityFromServer;
+  let poll;
+  global.window = {
+    setInterval(callback) { poll = callback; return 1; },
+    clearInterval() {},
+  };
+  global.SteamClient = { Apps: {}, GameSessions: { RegisterForAchievementNotification() {} } };
+  t.mock.method(console, 'warn', () => {});
+  const detach = installSteamApiOverrides({
+    translateAchievement(id, value, key) {
+      return id === 42 && key === 'WIN'
+        ? { ...value, strName: '胜利', strDescription: '首次获胜' } : value;
+    },
+  });
+  t.after(() => {
+    detach();
+    delete global.SteamClient;
+    delete global.window;
+  });
+  global.window.appActivityStore = store;
+  poll();
+  store.m_mapAppActivity.set(42, new Activity());
+  const result = await store.MergeLatestActivityFromServer(42);
+  assert.deepEqual(result, { ...row, strName: '胜利', strDescription: '首次获胜', rtUnlocked: 123 });
+  assert.equal([...map.values()][0], row);
+  assert.equal(row.strName, 'Win');
+  const other = new Map();
+  Activity.BuildAchievementMapFromProto(other, 99, [row]);
+  assert.equal(other.get('WIN'), row);
+  detach();
+  assert.equal(Activity.BuildAchievementMapFromProto, build);
+  assert.equal(store.MergeLatestActivityFromServer, merge);
+  assert.equal(map.get('WIN'), row);
+});
