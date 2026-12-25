@@ -16,9 +16,15 @@ local function display_stats(raw)
     if type(raw) ~= "string" or #raw > 1024 then return end
     local ok, data = pcall(json.decode, raw)
     if not ok or type(data) ~= "table" then return end
-    local result = { activity_hook = data.activity_hook == true, notification_hook = data.notification_hook == true }
+    local result = {
+        activity_hook = data.activity_hook == true,
+        notification_hook = data.notification_hook == true,
+        spotlight_hook = data.spotlight_hook == true,
+    }
     for _, key in ipairs({ "activity_maps", "activity_reads", "activity_changed", "cache_reads",
-        "cache_changed", "notifications", "notifications_changed", "errors" }) do
+        "cache_changed", "notifications", "notifications_changed", "spotlight_sessions",
+        "spotlight_added", "spotlight_reads", "spotlight_achievements", "spotlight_matched",
+        "spotlight_changed", "spotlight_errors", "errors" }) do
         local count = data[key]
         if type(count) ~= "number" or count < 0 or count > 2147483647 or count % 1 ~= 0 then return end
         result[key] = count

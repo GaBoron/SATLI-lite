@@ -114,6 +114,18 @@ export class DisplayOverrideController {
     return () => { this.translationListeners.delete(listener); };
   }
 
+  hasAchievementTranslation(
+    appId: string | number,
+    value: unknown,
+    apiNameHint?: string,
+  ): boolean {
+    if (!value || typeof value !== 'object') {
+      return false;
+    }
+    const apiName = readAchievementApiName(value as Record<string, unknown>, apiNameHint);
+    return Boolean(apiName && this.targets.get(String(appId))?.has(apiName));
+  }
+
   translateAchievement<T>(appId: string | number, value: T, apiNameHint?: string): T {
     if (!value || typeof value !== 'object') {
       return value;

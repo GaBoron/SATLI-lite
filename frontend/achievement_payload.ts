@@ -1,5 +1,6 @@
 export interface AchievementTranslator {
   translateAchievement<T>(appId: string | number, value: T, apiNameHint?: string): T;
+  hasAchievementTranslation?(appId: string | number, value: unknown, apiNameHint?: string): boolean;
 }
 
 const GROUP_KEYS = [
@@ -78,8 +79,9 @@ export function translateAchievementGroups(
 export function translateAchievementNotification(
   translator: AchievementTranslator,
   notification: any,
+  appIdHint?: string | number,
 ): any {
-  const appId = notification?.unAppID ?? notification?.appId ?? notification?.appid;
+  const appId = notification?.unAppID ?? notification?.appId ?? notification?.appid ?? appIdHint;
   const achievement = notification?.achievement;
   if (!appId || !achievement) {
     return notification;
@@ -91,6 +93,21 @@ export function translateAchievementNotification(
   return translated === achievement
     ? notification
     : { ...notification, achievement: translated };
+}
+
+export function translateSpotlightSessionEvent(
+  translator: AchievementTranslator,
+  event: any,
+  appIdHint?: string | number,
+): any {
+  const notification = event?.m_achievement;
+  if (!notification || typeof notification !== 'object') {
+    return event;
+  }
+  const translated = translateAchievementNotification(translator, notification, appIdHint);
+  return translated === notification
+    ? event
+    : { ...event, m_achievement: translated };
 }
 
 export function translateAchievementCollection(
