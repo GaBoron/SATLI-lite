@@ -200,6 +200,56 @@ function setupSteamHost(t, { store, onPoll } = {}) {
   };
 }
 
+test('replaced sessions and cached translations can be collected while hooks remain active', {
+  skip: !global.gc && 'Run with node --expose-gc --test',
+}, async t => {
+  const store = new MockSpotlightStore();
+  const host = setupSteamHost(t, { store });
+  const translator = createTranslator({ 42: { WIN: { name: '胜利', description: '获胜' } } });
+  host.onCleanup(installSteamApiOverrides(translator));
+
+  function replaceSession() {
+    const session = new MockSession();
+    session.GetSessionEvents = session.GetSessionEvents.bind(session);
+    store.m_mapAppData.set(42, { m_session: session });
+    store.OnAchievementNotification(makeNotification(42, 'WIN', 'Win', 'Won'));
+    const events = session.GetSessionEvents();
+    assert.equal(events[0].m_achievement.achievement.strName, '胜利');
+    return [new WeakRef(session), new WeakRef(events)];
+  }
+
+  const retired = Array.from({ length: 20 }, replaceSession).flat();
+  store.m_mapAppData.delete(42);
+  const live = store.GetOrCreateAppData(42).m_session;
+  for (let attempt = 0; attempt < 10; attempt++) {
+    // WeakRef keeps its target alive until the current job ends.
+    await new Promise(resolve => setImmediate(resolve));
+    global.gc();
+    if (retired.every(ref => !ref.deref())) break;
+  }
+  assert.equal(retired.filter(ref => ref.deref()).length, 0);
+  translator.setCatalog({});
+  assert.notEqual(live.GetSessionEvents, MockSession.prototype.GetSessionEvents);
+});
+
+test('detach preserves later plugin wrappers and stops translating through them', t => {
+  const store = new MockSpotlightStore();
+  const host = setupSteamHost(t, { store });
+  const translator = createTranslator({ 42: { WIN: { name: '胜利', description: '获胜' } } });
+  const detach = installSteamApiOverrides(translator);
+  store.OnAchievementNotification(makeNotification(42, 'WIN', 'Win', 'Won'));
+  const session = store.GetPostGameSummary(42);
+  const read = session.GetSessionEvents;
+  const otherWrapper = function () { return read.call(this); };
+  session.GetSessionEvents = otherWrapper;
+  detach();
+  assert.equal(session.GetSessionEvents, otherWrapper);
+  assert.equal(Object.hasOwn(session, 'AddAchievement'), false);
+  assert.equal(session.GetSessionEvents(), session.m_rgSessionEvents);
+  host.onCleanup(installSteamApiOverrides(translator));
+  assert.equal(session.GetSessionEvents()[0].m_achievement.achievement.strName, '胜利');
+});
+
 test('T01-T04/T17: translates live early-registered, multi-achievement, pre-existing, and historical spotlight events without mutating Steam data', async t => {
   const store = new MockSpotlightStore();
   const host = setupSteamHost(t, { store });

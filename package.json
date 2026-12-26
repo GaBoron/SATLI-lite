@@ -6,7 +6,7 @@
     "prepare": "node scripts/version.mjs && starlight lsp",
     "typecheck": "node scripts/version.mjs && starlight lsp && tsc --noEmit && tsc --noEmit -p webview/tsconfig.json",
     "build": "node scripts/build.mjs",
-    "test": "node --test test/*.test.cjs"
+    "test": "node --expose-gc --test test/*.test.cjs"
   },
   "devDependencies": {
     "@steambrew/starlight": "1.1.6",

@@ -20,9 +20,17 @@ interface CachedSessionEvents {
   changed: number;
 }
 
-interface SessionCleanupEntry {
-  ref: WeakRef<SteamObject>;
-  restore: () => void;
+// Another plugin may retain our wrapper after teardown. Release the decorator
+// in that case so calls pass through without keeping the translator alive.
+function detachableMethod(original: Method, decorated: Method) {
+  return {
+    wrapped(this: SteamObject, ...args: any[]) {
+      return decorated.apply(this, args);
+    },
+    detach() {
+      decorated = original;
+    },
+  };
 }
 
 function isAchievementEvent(event: unknown): event is { m_achievement: Record<string, any> } {
@@ -64,15 +72,17 @@ export function watchSpotlightStore(
   }
 
   const attachedStores = new WeakSet<object>();
-  const attachedSessions = new WeakSet<object>();
+  // Cleanup closures and bound methods can reference the session itself.
+  // Only the weak key owns them, even while the iterable index stays alive.
+  const sessionCleanups = new WeakMap<object, Array<() => void>>();
   const sessionAppIds = new WeakMap<object, string | number>();
   const sessionCaches = new WeakMap<object, CachedSessionEvents>();
-  const sessionEntries = new Set<SessionCleanupEntry>();
+  const sessionRefs = new Set<WeakRef<SteamObject>>();
   let translationVersion = 0;
 
   function pruneDeadSessions() {
-    for (const entry of sessionEntries) {
-      if (!entry.ref.deref()) sessionEntries.delete(entry);
+    for (const ref of sessionRefs) {
+      if (!ref.deref()) sessionRefs.delete(ref);
     }
   }
 
@@ -84,7 +94,7 @@ export function watchSpotlightStore(
   ): boolean {
     const original = target[name];
     if (typeof original !== 'function') return false;
-    const wrapped = decorate(original);
+    const { wrapped, detach } = detachableMethod(original, decorate(original));
     const own = Object.prototype.hasOwnProperty.call(target, name);
     try {
       target[name] = wrapped;
@@ -92,6 +102,7 @@ export function watchSpotlightStore(
       return false;
     }
     registerCleanup(() => {
+      detach();
       if (target[name] !== wrapped) return;
       try {
         if (own) target[name] = original;
@@ -189,11 +200,11 @@ export function watchSpotlightStore(
     if (appId !== undefined && appId !== 0 && appId !== '') {
       sessionAppIds.set(target, appId);
     }
-    if (attachedSessions.has(target)) return;
+    if (sessionCleanups.has(target)) return;
     if (typeof target.GetSessionEvents !== 'function') return;
 
-    const sessionCleanups: Array<() => void> = [];
-    const registerSessionCleanup = (fn: () => void) => { sessionCleanups.push(fn); };
+    const callbacks: Array<() => void> = [];
+    const registerSessionCleanup = (fn: () => void) => { callbacks.push(fn); };
 
     const wrappedRead = wrap(
       target,
@@ -237,21 +248,16 @@ export function watchSpotlightStore(
       registerSessionCleanup,
     );
 
-    attachedSessions.add(target);
+    sessionCleanups.set(target, callbacks);
     stats.spotlight_sessions++;
     pruneDeadSessions();
-    sessionEntries.add({
-      ref: new WeakRef(target),
-      restore: () => {
-        for (const fn of sessionCleanups.reverse()) fn();
-      },
-    });
+    sessionRefs.add(new WeakRef(target));
   }
 
   function notifySessions() {
     pruneDeadSessions();
-    for (const entry of sessionEntries) {
-      const session = entry.ref.deref();
+    for (const ref of sessionRefs) {
+      const session = ref.deref();
       if (!session) continue;
       const events = session.m_rgSessionEvents;
       if (!Array.isArray(events) || events.length === 0 || typeof events.splice !== 'function') {
@@ -279,10 +285,16 @@ export function watchSpotlightStore(
 
   cleanups.push(() => {
     unsubscribeTranslations?.();
-    for (const entry of sessionEntries) {
-      if (entry.ref.deref()) entry.restore();
+    for (const ref of sessionRefs) {
+      const session = ref.deref();
+      if (!session) continue;
+      const callbacks = sessionCleanups.get(session);
+      if (callbacks) {
+        for (const fn of callbacks.reverse()) fn();
+        sessionCleanups.delete(session);
+      }
     }
-    sessionEntries.clear();
+    sessionRefs.clear();
     stats.spotlight_hook = false;
   });
 
