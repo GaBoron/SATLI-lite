@@ -38,36 +38,96 @@ function M.read(path, limit)
 end
 
 function M.load(name, fallback)
-    local text = M.read(M.path(name))
-    if not text then return fallback end
+    local path = M.checked(name)
+    local text = M.read(path)
+    if not text then
+        assert(not fs.exists(path), "无法读取 " .. name)
+        if name == "state.json" then
+            assert(not fs.exists(M.checked("previous-state.json")), "状态文件缺失，请先检查 previous-state.json")
+        end
+        return fallback
+    end
     -- Preserve damaged files and report their error instead of overwriting state.
     return json.decode(text)
+end
+
+-- Check every component, including junctions whose canonical target differs.
+function M.checked(relative)
+    local path = fs.parent_path(M.root())
+    local expected = fs.join(assert(fs.canonical(millennium.get_install_path())), "config")
+    local function check()
+        assert(not fs.is_symlink(path), "拒绝链接: " .. relative)
+        if fs.exists(path) then
+            local actual = assert(fs.canonical(path))
+            if package.config:sub(1, 1) == "\\" then
+                assert(actual:lower() == expected:lower(), "路径重定向: " .. relative)
+            else
+                assert(actual == expected, "路径重定向: " .. relative)
+            end
+        end
+    end
+    check()
+    path, expected = M.root(), fs.join(expected, "satli-lite")
+    check()
+    for part in relative:gmatch("[^/]+") do
+        assert(part:match("^[%w_.%-]+$") and not part:match("%.$"))
+        path, expected = fs.join(path, part), fs.join(expected, part)
+        check()
+    end
+    return path
+end
+
+local warned = {}
+function M.optional(category, operation)
+    local ok, err = pcall(operation)
+    if not ok and not warned[category] then
+        warned[category] = true
+        require("logger"):warn("SATLI lite " .. category .. ": " .. tostring(err))
+    end
+end
+
+-- Only the writer owns this UUID. Never remove an existing destination on failure.
+function M.publish(path, text, marker)
+    local temporary = path .. (marker or ".pending-") .. M.token()
+    assert(not fs.exists(temporary) and not fs.is_symlink(temporary))
+    local file = assert(io.open(temporary, "wb"), "无法写入 SATLI lite 数据")
+    local wrote, write_error = file:write(text)
+    local closed, close_error = file:close()
+    local ok, err = pcall(function()
+        assert(wrote and closed, tostring(write_error or close_error))
+        assert(fs.rename(temporary, path), "数据写入失败: " .. fs.filename(path))
+    end)
+    if not ok then
+        M.optional("temporary", function()
+            local prefix = M.root():gsub("\\", "/") .. "/"
+            local normalized = temporary:gsub("\\", "/")
+            assert(normalized:sub(1, #prefix) == prefix)
+            local checked = M.checked(normalized:sub(#prefix + 1))
+            if fs.is_file(checked) then assert(fs.remove(checked)) end
+        end)
+        error(err)
+    end
 end
 
 function M.write(path, text)
     assert(type(text) == "string", "文件内容无效")
     local ok, err = fs.create_directories(fs.parent_path(path))
     assert(ok ~= nil, tostring(err))
-    local temporary = path .. ".pending-" .. M.token()
-    local file = assert(io.open(temporary, "wb"), "无法写入 SATLI lite 数据")
-    local wrote, write_error = file:write(text)
-    local closed, close_error = file:close()
-    assert(wrote and closed, tostring(write_error or close_error))
-    if fs.exists(path) then
-        local backup = M.path("history", M.token() .. "-" .. fs.filename(path))
-        assert(fs.create_directories(fs.parent_path(backup)) ~= nil)
-        assert(fs.copy(path, backup), "无法备份已有数据")
-    end
-    -- Preserve the old file until the closed replacement is atomically renamed.
-    -- A crash between backup and publication must not make state.json disappear.
-    local renamed, rename_error = fs.rename(temporary, path)
-    if not renamed then
-        error("数据写入失败: " .. tostring(rename_error))
-    end
+    M.publish(path, text)
 end
 
 function M.save(name, value)
-    M.write(M.path(name), json.encode(value))
+    local path = M.checked(name)
+    local text = json.encode(value)
+    assert(#text <= 32 * 1024 * 1024, "本地数据超过大小限制")
+    if fs.exists(path) then
+        local old = assert(M.read(path), "无法读取 " .. name)
+        if old == text then return end
+        -- Publish the previous generation first. Both renames leave a usable main file.
+        local backup = M.checked("previous-" .. name)
+        if M.read(backup) ~= old then M.publish(backup, old) end
+    end
+    M.publish(path, text)
 end
 
 function M.clone(value)

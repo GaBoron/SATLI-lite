@@ -51,6 +51,16 @@ function M.decode(text)
     return tag_arrays(decode(text, nil, M.null, true))
 end
 
+function M.equal(first, second)
+    if type(first) ~= "table" or type(second) ~= "table" then return first == second end
+    if getmetatable(first) ~= getmetatable(second) then return false end
+    for key, value in pairs(first) do
+        if not M.equal(value, second[key]) then return false end
+    end
+    for key in pairs(second) do if first[key] == nil then return false end end
+    return true
+end
+
 function M.encode(value)
     return encode(value == nil and M.null or value, M.null)
 end

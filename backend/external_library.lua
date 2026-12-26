@@ -3,7 +3,6 @@ local storage = require("storage")
 local json = require("json_codec")
 local protocol = require("external_protocol")
 local version = require("generated_version")
-local utils = require("utils")
 local M = {}
 local completed, pending, last_status
 
@@ -36,12 +35,7 @@ end
 local function publish(name, value)
     local path = fs.join(safe_root(), name)
     assert(not fs.is_symlink(path), "公开译文文件不能是链接")
-    local temporary = path .. ".partial-" .. utils.uuid()
-    assert(not fs.exists(temporary) and not fs.is_symlink(temporary))
-    local file = assert(io.open(temporary, "wb"))
-    local wrote = file:write(json.encode(value))
-    local closed = file:close()
-    assert(wrote and closed and fs.rename(temporary, path), "无法发布公开译文快照")
+    storage.publish(path, json.encode(value), ".partial-")
 end
 
 -- Publish immutable translation files first and the complete index last. Work is
@@ -78,6 +72,7 @@ function M.poll(current, generation, export)
         local timestamp = os.time()
         publish("library.json", { protocol = 2, plugin_id = "com.gaboron.satli-lite", plugin_version = version,
             generated_at = timestamp, apps = pending.apps })
+        require("retention").published(pending.apps)
         last_status = { phase = "published", total = #pending.apps, errors = pending.errors, generated_at = timestamp }
         completed, pending = generation, nil
     end

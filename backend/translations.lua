@@ -21,7 +21,7 @@ end
 
 local function cache(value, text)
     local relative = "translations/" .. value.app_id .. "/" .. value.variant_id .. "/" .. format.identity(value, text) .. ".json"
-    local path = storage.path(relative)
+    local path = storage.checked(relative)
     if not fs.exists(path) or storage.read(path) ~= text then storage.write(path, text) end
     return relative
 end
@@ -65,7 +65,7 @@ function M.preview(app_id, variant_id)
     local text = storage.read(storage.path(file))
     if text then return format.decode(text, app_id, variant_id, variant) end
     local value, downloaded = catalog.download(app_id, variant_id)
-    cache(value, downloaded)
+    require("retention").changed(cache(value, downloaded))
     return value, game
 end
 
@@ -100,14 +100,32 @@ function M.restore(app_id)
     return next_state
 end
 
+-- Content addressing also reuses edits that have fallen out of the undo list.
+local function save_edit(app_id, text)
+    local relative = "edits/" .. app_id .. "/" .. require("sha256")(text) .. ".json"
+    local path = storage.checked(relative)
+    if fs.exists(path) then
+        assert(storage.read(path) == text, "已有本地译本内容不匹配")
+    else
+        storage.write(path, text)
+    end
+    return relative
+end
+
 function M.import(text, language, options)
     local value = format.decode(text)
     options = options or {}
     options.local_edits = true
     options.origin = options.origin or { kind = "import" }
-    local relative = "edits/" .. value.app_id .. "/" .. storage.token() .. ".json"
-    storage.write(storage.path(relative), text)
+    assert(format.contains(value.languages, format.language(language)), "此译本不包含所选语言")
     local snapshot = catalog.get()
+    local relative = save_edit(value.app_id, text)
+    local current = state.get().apps[value.app_id]
+    if current and current.file == relative and current.language == language and current.enabled
+        and current.origin and current.origin.kind == "import" and options.origin.kind == "import"
+        and options.enabled ~= false and not options.before_save then
+        return state.get()
+    end
     local game = snapshot and snapshot.catalog.games[value.app_id]
     return activate(value, relative, language, game, options)
 end
@@ -124,11 +142,12 @@ function M.edit(app_id, api_name, name, description)
     local current = assert(state.get().apps[app_id], "尚未下载译本")
     local value = document(current)
     local achievement = assert(value.achievements[api_name], "找不到此成就")
+    local old = achievement.translations[current.language]
+    if old.name == name and old.description == description then return state.get() end
     achievement.translations[current.language] = { name = name, description = description }
     local text = json.encode(value)
     format.decode(text)
-    local relative = "edits/" .. app_id .. "/" .. storage.token() .. ".json"
-    storage.write(storage.path(relative), text)
+    local relative = save_edit(app_id, text)
     local game = { name = current.name, contributors = current.contributors }
     return activate(value, relative, current.language, game, {
         local_edits = true, enabled = current.enabled, origin = { kind = "local_edit" },

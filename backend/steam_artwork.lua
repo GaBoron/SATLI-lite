@@ -1,4 +1,3 @@
-local fs = require("fs")
 local json = require("json_codec")
 local logger = require("logger")
 local network = require("network")
@@ -78,19 +77,10 @@ end
 
 local function save_cache()
     if not cache then return end
-    local path = storage.path(CACHE_FILE)
-    local temporary = path .. ".pending-" .. storage.token()
-    local ok, encoded = pcall(json.encode, { version = 1, apps = cache })
-    if not ok then return end
-    if #encoded > MAX_CACHE_BYTES then return end
-    local file = io.open(temporary, "wb")
-    if not file then return end
-    local wrote = file:write(encoded)
-    local closed = file:close()
-    if wrote and closed then
-        local renamed = fs.rename(temporary, path)
-        if not renamed then logger:warn("failed to persist artwork cache") end
-    end
+    storage.optional("artwork cache", function()
+        local encoded = json.encode({ version = 1, apps = cache })
+        if #encoded <= MAX_CACHE_BYTES then storage.publish(storage.checked(CACHE_FILE), encoded) end
+    end)
 end
 
 local function fresh_icon(entry, now)

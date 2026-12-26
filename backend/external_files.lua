@@ -68,14 +68,8 @@ function M.publish(section, id, value)
     M.check(false)
     local filename = section and path(section, id) or fs.join(M.root(), id .. ".json")
     if fs.exists(filename) or fs.is_symlink(filename) then regular(filename) end
-    local temporary = filename .. ".partial-" .. utils.uuid()
-    protocol.check(not fs.exists(temporary) and not fs.is_symlink(temporary), "UNSAFE_PATH", "临时文件已存在")
-    local file = io.open(temporary, "wb")
-    protocol.check(file, "STORAGE_ERROR", "无法写入接口文件")
-    local wrote = file:write(json.encode(value))
-    local closed = file:close()
-    protocol.check(wrote and closed, "STORAGE_ERROR", "接口文件写入不完整")
-    protocol.check(fs.rename(temporary, filename), "STORAGE_ERROR", "无法原子发布接口文件，请重试读取")
+    local ok = pcall(storage.publish, filename, json.encode(value), ".partial-")
+    protocol.check(ok, "STORAGE_ERROR", "无法原子发布接口文件，请重试读取")
 end
 
 function M.list(section)

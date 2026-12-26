@@ -7,15 +7,6 @@ local M = {}
 local current
 local generation = 0
 
-local function same_value(first, second)
-    if type(first) ~= "table" or type(second) ~= "table" then return first == second end
-    for key, value in pairs(first) do
-        if not same_value(value, second[key]) then return false end
-    end
-    for key in pairs(second) do if first[key] == nil then return false end end
-    return true
-end
-
 function M.get()
     if not current then
         local loaded = storage.load("state.json", { version = 1, settings = {}, apps = {} })
@@ -32,14 +23,16 @@ end
 function M.commit(value, before_save)
     local previous = M.get()
     for app_id, entry in pairs(value.apps) do
-        if not same_value(entry, previous.apps[app_id]) then
+        if not json.equal(entry, previous.apps[app_id]) then
             entry.revision, entry.updated_at = utils.uuid(), os.time()
         end
     end
     if before_save then before_save(value) end
+    if json.equal(previous, value) then return end
     storage.save("state.json", value)
     current = value
     generation = generation + 1
+    require("retention").changed()
 end
 
 function M.generation() return generation end

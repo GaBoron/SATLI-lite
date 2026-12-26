@@ -51,8 +51,12 @@ function M.refresh(settings)
     local text = network.get(base .. "index-v2.json", format.MAX_BYTES)
     local catalog = validate(json.decode(text))
     local next_snapshot = { catalog = catalog, fetched_at = os.time(), base = base }
-    storage.save("catalog.json", next_snapshot)
+    local ok, previous = pcall(M.get)
+    if not ok or not previous or previous.base ~= base or not json.equal(previous.catalog, catalog) then
+        storage.save("catalog.json", next_snapshot)
+    end
     snapshot = next_snapshot
+    require("retention").refreshed()
     return next_snapshot
 end
 
