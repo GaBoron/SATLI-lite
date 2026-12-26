@@ -10,6 +10,7 @@ package.loaded.generated_version = "1.0.0"
 package.loaded.logger = { warn = function() warnings = warnings + 1 end }
 package.loaded.fs = {}
 package.loaded.storage = {}
+package.loaded.retention = { plugin_packages = function() end }
 package.loaded.http = { get = function(url)
     table.insert(requests, url)
     local body = responses[url]

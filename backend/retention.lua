@@ -55,6 +55,54 @@ local function prune(list, limit, days, pinned)
     end
 end
 
+local function package_version(name)
+    local version, token = name:match("^(%d+%.%d+%.%d+)%-([%x%-]+)%.star$")
+    if uuid(token) then return version end
+end
+
+-- Only the updater's completed backups can be rollback sources. A staged
+-- download has never run, even when it passes every STAR check.
+function M.plugin_packages(pinned)
+    storage.optional("plugin packages", function()
+        local backups = {}
+        local function collect(name, relative, directory)
+            if directory then return end
+            local final, token = name:match("^(.+)%.pending%-([%x%-]+)$")
+            if uuid(token) and package_version(final) then
+                remove(relative)
+            elseif package_version(name) then
+                if relative:match("^updates/") then
+                    remove(relative)
+                else
+                    candidate(backups, relative)
+                end
+            end
+        end
+        each("updates", collect)
+        each("plugin-backups", collect)
+        if #backups <= 1 then return end
+        if pinned then
+            assert(fs.is_file(storage.checked(pinned)), "插件备份缺失")
+        else
+            table.sort(backups, newest)
+            for _, item in ipairs(backups) do
+                local bytes = assert(storage.read(storage.checked(item.file), 16 * 1024 * 1024))
+                local ok, metadata = pcall(require("update_package").metadata, bytes)
+                if ok and metadata.id == "com.gaboron.satli-lite"
+                    and metadata.version == package_version(fs.filename(item.file)) then
+                    pinned = item.file
+                    break
+                end
+            end
+        end
+        -- Preserve the last recovery option if this host cannot decode it.
+        assert(pinned, "没有可验证的插件备份")
+        for _, item in ipairs(backups) do
+            if item.file ~= pinned then remove(item.file) end
+        end
+    end)
+end
+
 -- Only plugin-owned staging names. Never scan incoming requests or STAR transactions.
 local function stale(name, relative, marker, valid)
     local final, token = name:match("^(.+)%." .. marker .. "%-([%x%-]+)$")

@@ -11,6 +11,7 @@ end
 return {
     patches = require("achievement_toast_patch"),
     on_load = function()
+        require("retention").plugin_packages()
         require("retention").start()
         external_call(external.start)
         millennium.ready()

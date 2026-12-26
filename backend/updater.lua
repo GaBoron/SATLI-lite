@@ -74,7 +74,7 @@ function M.check()
     return latest
 end
 
-function M.install()
+local function install()
     assert(not latest.pending_restart, "更新已准备，请重启 Steam")
     if not candidate then M.check() end
     assert(candidate and latest.available, "没有可安装的插件更新")
@@ -88,18 +88,25 @@ function M.install()
     local old = assert(storage.read(path, 16 * 1024 * 1024), "无法读取当前插件")
     local old_metadata = package_format.metadata(old)
     assert(old_metadata.id == id and old_metadata.version == version, "安装位置与运行版本不一致，已停止自更新")
-    local backup = storage.path("plugin-backups", version .. "-" .. storage.token() .. ".star")
-    local staged = storage.path("updates", manifest.version .. "-" .. storage.token() .. ".star")
+    local backup = "plugin-backups/" .. version .. "-" .. storage.token() .. ".star"
+    local staged = storage.checked("updates/" .. manifest.version .. "-" .. storage.token() .. ".star")
     storage.write(staged, bytes)
-    assert(fs.create_directories(fs.parent_path(backup)) ~= nil)
-    assert(fs.rename(path, backup), "无法备份旧插件")
+    local saved = storage.checked(backup)
+    storage.write(saved, old)
+    assert(storage.read(saved, 16 * 1024 * 1024) == old, "旧插件备份校验失败")
+    -- Atomic replacement leaves the running package in place on failure,
+    -- including interruption between backup publication and the rename.
     local success, err = fs.rename(staged, path)
-    if not success then
-        assert(fs.rename(backup, path), "更新失败，旧插件保留在 plugin-backups 目录")
-        error("插件替换失败，已恢复旧版: " .. tostring(err))
-    end
+    if not success then error("插件替换失败，已保留旧版: " .. tostring(err)) end
     latest.pending_restart, latest.available = true, false
     candidate = nil
+    return backup
+end
+
+function M.install()
+    local ok, result = pcall(install)
+    require("retention").plugin_packages(ok and result or nil)
+    if not ok then error(result, 0) end
     return latest
 end
 
