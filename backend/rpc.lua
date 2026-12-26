@@ -16,7 +16,11 @@ local function response(workflow, operation)
         return json.encode({ ok = true, data = result })
     end
     -- Validation messages contain no achievement text, credentials or network URL.
-    logger:error(workflow .. " failed")
+    local detail = ""
+    if operation == updater.check or operation == updater.install then
+        detail = ": " .. tostring(result):gsub("[\r\n]", " "):sub(1, 512)
+    end
+    logger:error(workflow .. " failed" .. detail)
     return json.encode({ ok = false, error = tostring(result) })
 end
 

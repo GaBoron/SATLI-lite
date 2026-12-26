@@ -3,7 +3,6 @@ local fs = require("fs")
 local storage = require("storage")
 local network = require("network")
 local package_format = require("update_package")
-local logger = require("logger")
 local version = require("generated_version")
 local M = {}
 local id = "com.gaboron.satli-lite"
@@ -30,41 +29,48 @@ local function read_manifest(text, expected_version)
     semver(manifest.version)
     assert(not expected_version or manifest.version == expected_version, "插件更新清单不匹配")
     assert(type(manifest.size) == "number" and manifest.size > 0 and manifest.size <= 16 * 1024 * 1024 and manifest.size % 1 == 0, "更新包大小无效")
+    assert(type(manifest.package_base64) == "string" and #manifest.package_base64 == math.ceil(manifest.size / 3) * 4, "更新包编码长度无效")
     return manifest
 end
 
 function M.status() return latest end
 
-function M.check()
-    if latest.pending_restart then return latest end
-    candidate = nil
-    local success, text = pcall(network.get, "https://api.github.com/repos/GaBoron/SATLI-lite/releases/latest", 1024 * 1024, true)
-    if not success then
-        logger:warn("GitHub Release API unavailable; checking published update.json")
-        local manifest = read_manifest(network.get(releases .. "latest/download/update.json", 24 * 1024 * 1024))
-        latest = { current_version = version, latest_version = manifest.version, available = newer(manifest.version, version), release_url = releases .. "tag/v" .. manifest.version }
-        if latest.available then candidate = { version = manifest.version, manifest = manifest } end
-        return latest
-    end
-    if not text then
-        latest = { current_version = version, available = false }
-        return latest
-    end
+local function query_release()
+    local text = network.get("https://api.github.com/repos/GaBoron/SATLI-lite/releases/latest", 1024 * 1024)
     local release = json.decode(text)
     assert(type(release) == "table" and not release.draft and not release.prerelease, "没有正式插件版本")
     local remote_version = tostring(release.tag_name):gsub("^v", "")
     semver(remote_version)
     assert(type(release.html_url) == "string" and release.html_url:sub(1, #releases) == releases, "发布来源无效")
-    latest = { current_version = version, latest_version = remote_version, available = newer(remote_version, version), release_url = release.html_url }
-    if not latest.available then return latest end
+    if not newer(remote_version, version) then return remote_version, release.html_url end
     for _, asset in ipairs(release.assets or {}) do
         if asset.name == "update.json" then
             local url = asset.browser_download_url
             assert(type(url) == "string" and url:sub(1, #releases + 9) == releases .. "download/", "更新来源无效")
-            candidate = { url = url, version = remote_version }
+            return remote_version, release.html_url, url
         end
     end
-    assert(candidate, "新版未提供自更新文件 update.json")
+    error("新版未提供自更新文件 update.json")
+end
+
+function M.check()
+    if latest.pending_restart then return latest end
+    candidate = nil
+    latest = { current_version = version, available = false }
+    local success, remote, page, url = pcall(query_release)
+    local manifest
+    if not success then
+        -- The published asset remains accessible on networks that block the API.
+        local ok, body = pcall(network.get, releases .. "latest/download/update.json", 24 * 1024 * 1024)
+        if not ok then error("GitHub Release API 和 update.json 均不可用: " .. tostring(body)) end
+        manifest = read_manifest(body)
+        remote, page = manifest.version, releases .. "tag/v" .. manifest.version
+    end
+    latest.latest_version, latest.release_url = remote, page
+    latest.available = newer(remote, version)
+    if latest.available then
+        candidate = { version = remote, url = url, manifest = manifest }
+    end
     return latest
 end
 
