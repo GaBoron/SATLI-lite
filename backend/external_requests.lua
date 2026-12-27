@@ -95,9 +95,8 @@ end
 
 local function receive(id)
     local ok, error_value = pcall(function()
-        local original = files.exists("requests", id) and "requests" or (files.exists("processing", id) and "processing")
-        if original then
-            local same = files.read(original, id) == files.read("inbox", id)
+        if files.has_record(id) then
+            local same = files.matches_inbox(id)
             protocol.check(same, "REQUEST_ID_REUSED", "此请求标识已绑定其他内容，请使用新的标识")
             files.publish("receipts", id, { protocol = protocol.VERSION, request_id = id,
                 status = "accepted", replayed = true, received_at = os.time() })

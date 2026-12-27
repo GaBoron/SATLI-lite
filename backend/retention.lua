@@ -215,20 +215,60 @@ local function staging()
     each("external/v1", function(name, relative)
         stale(name, relative, "partial", function(file) return file == "runtime.json" or file == "protocol.json" end)
     end)
-    for _, section in ipairs({ "results", "receipts" }) do
+    for _, section in ipairs({ "requests", "results", "receipts" }) do
         each("external/v1/" .. section, function(name, relative)
             stale(name, relative, "partial", function(file)
-                return require("external_protocol").id(file:match("^(.+)%.json$"))
+                local stem = section == "requests" and file:match("^(.+)%.digest%.json$")
+                    or file:match("^(.+)%.json$")
+                return require("external_protocol").id(stem)
                     and fs.is_file(storage.checked("external/v1/" .. section .. "/" .. file))
             end)
         end)
     end
 end
 
+local function compact_requests()
+    local protocol = require("external_protocol")
+    local sha256 = require("sha256")
+    each("external/v1/requests", function(name, relative, directory)
+        if directory then return end
+        local id = name:match("^([a-z0-9%-]+)%.json$")
+        if not protocol.id(id) then return end
+        local raw_path = storage.checked(relative)
+        if not fs.is_file(raw_path) then return end
+        local ok, raw = pcall(storage.read, raw_path, protocol.MAX_REQUEST_BYTES)
+        if not ok or not raw then return end
+        local digest_relative = "external/v1/requests/" .. id .. ".digest.json"
+        local digest_path = storage.checked(digest_relative)
+        local expected_sha256 = sha256(raw)
+        if fs.exists(digest_path) then
+            local existing_text = storage.read(digest_path, 4096)
+            local decoded, existing = pcall(json.decode, existing_text or "")
+            if decoded and type(existing) == "table"
+                and existing.protocol == protocol.VERSION
+                and existing.request_id == id
+                and existing.sha256 == expected_sha256
+                and existing.bytes == #raw then
+                remove(relative)
+            end
+            return
+        end
+        storage.publish(digest_path, json.encode({
+            protocol = protocol.VERSION,
+            request_id = id,
+            sha256 = expected_sha256,
+            bytes = #raw,
+            completed_at = fs.last_write_time(raw_path) or os.time(),
+        }), ".partial-")
+        remove(relative)
+    end)
+end
+
 local next_sweep = 0
 function M.start()
     next_sweep = os.time() + DAY
     storage.optional("staging", staging)
+    storage.optional("external requests", compact_requests)
     storage.optional("catalog history", function()
         migrate("catalog.json", function(value) assert(value.catalog.version == 2 and type(value.catalog.games) == "table") end)
     end)

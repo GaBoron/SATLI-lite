@@ -2,9 +2,11 @@ local fs = require("fs")
 local utils = require("utils")
 local storage = require("storage")
 local json = require("json_codec")
+local sha256 = require("sha256")
 local protocol = require("external_protocol")
 local M = {}
 local directories = { "inbox", "processing", "requests", "results", "receipts", "archive" }
+local MAX_DIGEST_BYTES = 4096
 
 function M.root()
     return storage.path("external", "v1")
@@ -34,9 +36,9 @@ function M.check(create)
     end
 end
 
-local function path(section, id)
+local function path(section, id, suffix)
     protocol.check(protocol.id(id), "INVALID_REQUEST", "请求标识无效")
-    return fs.join(M.root(), section, id .. ".json")
+    return fs.join(M.root(), section, id .. (suffix or ".json"))
 end
 
 local function regular(filename)
@@ -62,14 +64,57 @@ function M.exists(section, id)
     return true
 end
 
+function M.digest_exists(id)
+    local filename = path("requests", id, ".digest.json")
+    if not fs.exists(filename) and not fs.is_symlink(filename) then return false end
+    regular(filename)
+    return true
+end
+
+function M.read_digest(id)
+    local filename = path("requests", id, ".digest.json")
+    regular(filename)
+    local size = fs.file_size(filename)
+    protocol.check(size and size <= MAX_DIGEST_BYTES, "STORAGE_ERROR", "请求摘要文件无效")
+    local ok, text = pcall(storage.read, filename, MAX_DIGEST_BYTES)
+    protocol.check(ok and text, "STORAGE_ERROR", "无法读取请求摘要文件")
+    local decoded, value = pcall(json.decode, text)
+    protocol.check(decoded and type(value) == "table"
+        and value.protocol == protocol.VERSION
+        and value.request_id == id
+        and type(value.sha256) == "string" and #value.sha256 == 64 and value.sha256:match("^[0-9a-f]+$") ~= nil
+        and type(value.bytes) == "number" and value.bytes >= 0
+        and value.bytes <= protocol.MAX_REQUEST_BYTES and value.bytes % 1 == 0,
+        "STORAGE_ERROR", "请求摘要文件损坏")
+    return value
+end
+
+function M.has_record(id)
+    return M.digest_exists(id) or M.exists("requests", id) or M.exists("processing", id)
+end
+
+function M.matches_inbox(id)
+    local incoming = M.read("inbox", id)
+    if M.digest_exists(id) then
+        local digest = M.read_digest(id)
+        return #incoming == digest.bytes and sha256(incoming) == digest.sha256
+    end
+    local original = M.exists("requests", id) and "requests" or "processing"
+    return M.read(original, id) == incoming
+end
+
 -- Native fs.rename uses std::filesystem::rename. Publish closed files by a
 -- same-directory rename; a sharing violation leaves the prior reply intact.
-function M.publish(section, id, value)
+local function publish_file(filename, value)
     M.check(false)
-    local filename = section and path(section, id) or fs.join(M.root(), id .. ".json")
     if fs.exists(filename) or fs.is_symlink(filename) then regular(filename) end
     local ok = pcall(storage.publish, filename, json.encode(value), ".partial-")
     protocol.check(ok, "STORAGE_ERROR", "无法原子发布接口文件，请重试读取")
+end
+
+function M.publish(section, id, value)
+    local filename = section and path(section, id) or fs.join(M.root(), id .. ".json")
+    publish_file(filename, value)
 end
 
 function M.list(section)
@@ -86,14 +131,41 @@ function M.list(section)
 end
 
 function M.claim(id)
-    regular(path("inbox", id))
-    protocol.check(not M.exists("requests", id) and not M.exists("processing", id), "REQUEST_ID_REUSED", "请求已存在")
-    protocol.check(fs.rename(path("inbox", id), path("processing", id)), "STORAGE_ERROR", "无法接收请求")
+    local filename = path("inbox", id)
+    regular(filename)
+    local size = fs.file_size(filename)
+    protocol.check(size, "STORAGE_ERROR", "无法读取接口文件大小")
+    protocol.check(size <= protocol.MAX_REQUEST_BYTES, "REQUEST_TOO_LARGE", "请求超过大小限制")
+    protocol.check(not M.has_record(id), "REQUEST_ID_REUSED", "请求已存在")
+    protocol.check(fs.rename(filename, path("processing", id)), "STORAGE_ERROR", "无法接收请求")
 end
 
 function M.complete(id)
-    protocol.check(not M.exists("requests", id), "REQUEST_ID_REUSED", "请求凭据已存在")
-    protocol.check(fs.rename(path("processing", id), path("requests", id)), "STORAGE_ERROR", "无法保留请求凭据")
+    local processing = path("processing", id)
+    regular(processing)
+    local size = fs.file_size(processing)
+    protocol.check(size, "STORAGE_ERROR", "无法读取接口文件大小")
+    if size > protocol.MAX_REQUEST_BYTES then
+        protocol.check(not M.digest_exists(id) and not M.exists("requests", id), "REQUEST_ID_REUSED", "请求凭据已存在")
+        protocol.check(fs.rename(processing, path("requests", id)), "STORAGE_ERROR", "无法保留请求凭据")
+        return
+    end
+    local raw = M.read("processing", id)
+    local hash = sha256(raw)
+    if M.digest_exists(id) then
+        local existing = M.read_digest(id)
+        protocol.check(existing.bytes == #raw and existing.sha256 == hash, "REQUEST_ID_REUSED", "请求凭据已存在")
+    else
+        protocol.check(not M.exists("requests", id), "REQUEST_ID_REUSED", "请求凭据已存在")
+        publish_file(path("requests", id, ".digest.json"), {
+            protocol = protocol.VERSION,
+            request_id = id,
+            sha256 = hash,
+            bytes = #raw,
+            completed_at = os.time(),
+        })
+    end
+    protocol.check(fs.remove(processing), "STORAGE_ERROR", "无法清理已处理请求")
 end
 
 function M.archive(id)
