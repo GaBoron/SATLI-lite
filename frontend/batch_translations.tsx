@@ -4,7 +4,6 @@ import {
   BatchDownloadFilter,
   BatchItem,
   BatchItemBadge,
-  BatchJobSpec,
   BatchMode,
   BatchOverview,
   BatchRunItemResult,
@@ -110,15 +109,13 @@ function CoverageBar({ overview }: { overview: BatchOverview }) {
 
 function RunProgressCard({
   run,
-  view,
   onCancel,
   onRetryFailed,
   onClear,
 }: {
   run: BatchRunState;
-  view: ViewState;
   onCancel: () => void;
-  onRetryFailed: (jobs: BatchJobSpec[]) => void;
+  onRetryFailed: (jobs: BatchItem[]) => void;
   onClear: () => void;
 }) {
   const counts = useMemo(() => summarizeRun(run), [run]);
@@ -139,9 +136,7 @@ function RunProgressCard({
         ? `批量${run.mode === 'update' ? '更新' : '下载'}结束，存在失败项`
         : `批量${run.mode === 'update' ? '更新' : '下载'}完成`;
 
-  const currentName = currentJob
-    ? view.catalog?.catalog.games[currentJob.appId]?.name || currentJob.name
-    : '';
+  const currentName = currentJob?.name;
 
   return (
     <section
@@ -339,26 +334,7 @@ export function BatchTranslations({
   }, [mode, downloadFilter, updateFilter, query, showRunResults]);
 
   const activeItems = useMemo<BatchItem[]>(() => {
-    if (showRunResults && runState) {
-      return runState.items.map(job => {
-        const sourceList = job.mode === 'update' ? updateItems : [...libraryItems, ...manualItems];
-        const found = sourceList.find(item => item.appId === job.appId);
-        if (found) return found;
-        const game = view.catalog?.catalog.games[job.appId];
-        return {
-          appId: job.appId,
-          name: game?.name || job.name,
-          mode: job.mode,
-          variantId: job.variantId,
-          variantLabel: job.variantId === 'default' ? '默认译本' : job.variantId,
-          language: job.language,
-          installed: Boolean(view.steamLibrary?.apps.some(app => app.app_id === job.appId)),
-          runnable: false,
-          badge: job.mode === 'update' ? 'updatable' : 'downloadable',
-          reason: '',
-        };
-      });
-    }
+    if (showRunResults && runState) return runState.items;
     if (mode === 'download') {
       if (downloadFilter === 'downloadable') return libraryItems.filter(item => item.badge === 'downloadable');
       if (downloadFilter === 'installed') return libraryItems.filter(item => item.installed && item.badge === 'downloadable');
@@ -370,7 +346,7 @@ export function BatchTranslations({
       return updateItems;
     }
     return manualItems;
-  }, [showRunResults, runState, mode, downloadFilter, updateFilter, libraryItems, updateItems, manualItems, view.catalog, view.steamLibrary]);
+  }, [showRunResults, runState, mode, downloadFilter, updateFilter, libraryItems, updateItems, manualItems]);
 
   const filteredItems = useMemo(() => {
     const keyword = query.trim().toLowerCase();
@@ -384,17 +360,6 @@ export function BatchTranslations({
     () => runnableVisible.filter(item => !excluded.has(item.appId)),
     [runnableVisible, excluded],
   );
-  const selectedJobs = useMemo<BatchJobSpec[]>(
-    () => selectedVisible.map(item => ({
-      appId: item.appId,
-      name: item.name,
-      mode: item.mode,
-      variantId: item.variantId,
-      language: item.language,
-    })),
-    [selectedVisible],
-  );
-
   const running = Boolean(runState?.active);
   const disabledControls = running || detecting;
 
@@ -453,7 +418,7 @@ export function BatchTranslations({
     setExcludedByMode(current => ({ ...current, manual: new Set() }));
   };
 
-  const executeJobs = async (jobs: BatchJobSpec[]) => {
+  const executeJobs = async (jobs: BatchItem[]) => {
     if (!jobs.length || running) return;
     cancelled.current = false;
     const jobMode = jobs[0].mode;
@@ -463,13 +428,11 @@ export function BatchTranslations({
       active: true,
       mode: jobMode,
       cancelled: false,
-      total: jobs.length,
       items: jobs,
       results: initialResults,
     });
     setShowRunResults(true);
     setScanMessage(null);
-    console.debug(`SATLI lite batch ${jobMode} start targets=${jobs.length}`);
 
     try {
       for (const job of jobs) {
@@ -516,16 +479,11 @@ export function BatchTranslations({
         setRunState(prev => {
           if (!prev) return null;
           const nextResults = { ...prev.results };
-          let success = 0, failed = 0, skipped = 0;
           for (const item of prev.items) {
-            const current = nextResults[item.appId];
-            if (current?.status === 'queued') {
+            if (nextResults[item.appId]?.status === 'queued') {
               nextResults[item.appId] = { status: 'cancelled' };
-            } else if (current?.status === 'success') success++;
-            else if (current?.status === 'failed') failed++;
-            else if (current?.status === 'skipped') skipped++;
+            }
           }
-          console.debug(`SATLI lite batch complete success=${success} failed=${failed} skipped=${skipped} cancelled=${cancelled.current}`);
           return {
             ...prev,
             active: false,
@@ -653,11 +611,9 @@ export function BatchTranslations({
       {runState && (
         <RunProgressCard
           run={runState}
-          view={view}
           onCancel={() => {
             cancelled.current = true;
             setRunState(prev => prev && { ...prev, cancelled: true });
-            console.debug('SATLI lite batch cancellation requested');
           }}
           onRetryFailed={jobs => { void executeJobs(jobs); }}
           onClear={() => {
@@ -725,7 +681,7 @@ export function BatchTranslations({
                 aria-pressed={showRunResults}
                 onClick={() => setShowRunResults(!showRunResults)}
               >
-                本次结果 ({runState.total})
+                本次结果 ({runState.items.length})
               </button>
             )}
             {!showRunResults && mode === 'download' && (
@@ -773,10 +729,10 @@ export function BatchTranslations({
               <Button
                 variant="filled"
                 icon={mode === 'update' ? 'refresh' : 'download'}
-                disabled={view.busy || disabledControls || selectedJobs.length === 0}
-                onClick={() => { void executeJobs(selectedJobs); }}
+                disabled={view.busy || disabledControls || selectedVisible.length === 0}
+                onClick={() => { void executeJobs(selectedVisible); }}
               >
-                {mode === 'update' ? `更新所选译本 (${selectedJobs.length})` : `批量下载 (${selectedJobs.length})`}
+                {mode === 'update' ? `更新所选译本 (${selectedVisible.length})` : `批量下载 (${selectedVisible.length})`}
               </Button>
             </div>
           )}
@@ -787,7 +743,7 @@ export function BatchTranslations({
             <BatchItemRow
               key={item.appId}
               item={item}
-              checked={!excluded.has(item.appId)}
+              checked={showRunResults || !excluded.has(item.appId)}
               disabled={disabledControls || showRunResults}
               runResult={runResultsFor(item.appId)}
               onToggle={() => toggleItem(item.appId)}

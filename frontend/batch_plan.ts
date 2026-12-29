@@ -1,5 +1,5 @@
 import { ViewState, installedIdentity, variantIdentity } from '../shared/library_types';
-import { translationSource } from './translation_choices';
+import { translationSource, variantDisplayName } from './translation_choices';
 
 export type BatchMode = 'download' | 'update' | 'manual';
 export type BatchDownloadFilter = 'downloadable' | 'installed' | 'all';
@@ -15,13 +15,12 @@ export interface BatchRunState {
   active: boolean;
   mode: 'download' | 'update';
   cancelled: boolean;
-  total: number;
   currentAppId?: string;
-  items: BatchJobSpec[];
+  items: BatchItem[];
   results: Record<string, BatchRunItemResult>;
 }
 
-export interface BatchJobSpec {
+interface BatchJobSpec {
   appId: string;
   name: string;
   mode: 'download' | 'update';
@@ -38,19 +37,12 @@ export type BatchItemBadge =
   | 'disabled'
   | 'unavailable';
 
-export interface BatchItem {
-  appId: string;
-  name: string;
-  mode: 'download' | 'update';
-  variantId: string;
+export interface BatchItem extends BatchJobSpec {
   variantLabel: string;
-  language: string;
   installed: boolean;
   runnable: boolean;
   badge: BatchItemBadge;
   reason: string;
-  sourceLabel?: string;
-  updatedAt?: string;
 }
 
 export interface BatchOverview {
@@ -94,233 +86,60 @@ export function parseAppIds(raw: string): string[] {
   return [...unique];
 }
 
-function variantDisplayName(game: NonNullable<ViewState['catalog']>['catalog']['games'][string] | undefined, variantId: string): string {
-  const variant = game?.variants[variantId];
-  return variant?.label?.zh || variant?.label?.en || (variantId === 'default' ? '默认译本' : variantId);
-}
-
 function installedSetFrom(view: ViewState): Set<string> {
   return new Set(view.steamLibrary?.apps.map(app => app.app_id) ?? []);
 }
 
-function classifyDownloadItem(
-  appId: string,
-  view: ViewState,
-  installedSet: Set<string>,
-): BatchItem {
-  const defaultLanguage = view.state.settings.language;
-  const game = view.catalog?.catalog.games[appId];
-  const entry = view.state.apps[appId];
-  const variant = game?.variants.default;
-  const name = game?.name || entry?.name || `App ${appId}`;
-  const installed = installedSet.has(appId);
-  const variantLabel = variantDisplayName(game, 'default');
+type Eligibility = Pick<BatchItem, 'badge' | 'reason' | 'runnable'>;
 
-  if (entry) {
-    const sourceLabel = translationSource(entry);
-    return {
-      appId,
-      name,
-      mode: 'download',
-      variantId: 'default',
-      variantLabel,
-      language: entry.language,
-      installed,
-      runnable: false,
-      badge: entry.local_edits ? 'local_edits' : 'downloaded',
-      reason: entry.local_edits ? '已有本地译本，将跳过' : '已有译本，将跳过',
-      sourceLabel,
-      updatedAt: game?.updated_at,
-    };
-  }
-
-  if (!view.catalog) {
-    return {
-      appId,
-      name,
-      mode: 'download',
-      variantId: 'default',
-      variantLabel,
-      language: defaultLanguage,
-      installed,
-      runnable: false,
-      badge: 'unavailable',
-      reason: '请先刷新翻译库',
-    };
-  }
-
-  if (!game || !variant) {
-    return {
-      appId,
-      name,
-      mode: 'download',
-      variantId: 'default',
-      variantLabel,
-      language: defaultLanguage,
-      installed,
-      runnable: false,
-      badge: 'unavailable',
-      reason: '翻译库暂无默认译本',
-    };
-  }
-
-  if (!variant.json) {
-    return {
-      appId,
-      name,
-      mode: 'download',
-      variantId: 'default',
-      variantLabel,
-      language: defaultLanguage,
-      installed,
-      runnable: false,
-      badge: 'unavailable',
-      reason: '默认译本缺少 JSON 文件',
-      updatedAt: game.updated_at,
-    };
-  }
-
-  if (!variant.languages.includes(defaultLanguage)) {
-    return {
-      appId,
-      name,
-      mode: 'download',
-      variantId: 'default',
-      variantLabel,
-      language: defaultLanguage,
-      installed,
-      runnable: false,
-      badge: 'unavailable',
-      reason: '不支持默认下载语言',
-      updatedAt: game.updated_at,
-    };
-  }
-
-  return {
-    appId,
-    name,
-    mode: 'download',
-    variantId: 'default',
-    variantLabel,
-    language: defaultLanguage,
-    installed,
-    runnable: true,
-    badge: 'downloadable',
-    reason: '可下载默认译本',
-    updatedAt: game.updated_at,
-  };
+function skip(badge: Exclude<BatchItemBadge, 'downloadable' | 'updatable'>, reason: string): Eligibility {
+  return { badge, reason, runnable: false };
 }
 
-function classifyUpdateItem(
-  appId: string,
-  view: ViewState,
-  installedSet: Set<string>,
-): BatchItem {
+// Recheck the original selection against live state before each attempt, including retries.
+function evaluateJob(job: BatchJobSpec, view: ViewState): Eligibility {
+  const entry = view.state.apps[job.appId];
+  const variant = view.catalog?.catalog.games[job.appId]?.variants[job.variantId];
+  if (job.mode === 'download') {
+    if (entry?.local_edits) return skip('local_edits', '已有本地译本，将跳过');
+    if (entry) return skip('downloaded', '已有译本，将跳过');
+    if (!view.catalog) return skip('unavailable', '请先刷新翻译库');
+    if (!variant) return skip('unavailable', '翻译库暂无默认译本');
+    if (!variant.json) return skip('unavailable', '默认译本缺少 JSON 文件');
+    if (!variant.languages.includes(job.language)) return skip('unavailable', '不支持默认下载语言');
+    return { badge: 'downloadable', runnable: true, reason: '' };
+  }
+
+  if (!entry) return skip('unavailable', '译本已移除');
+  if (entry.local_edits) return skip('local_edits', translationSource(entry) + '，更新将跳过');
+  if (!entry.enabled) return skip('disabled', '当前已停用，更新将跳过');
+  if (entry.variant_id !== job.variantId || entry.language !== job.language) {
+    return skip('unavailable', '所选译本或语言已变化，请重新选择');
+  }
+  if (!view.catalog) return skip('unavailable', '请先刷新翻译库');
+  if (!variant?.json || !variant.languages.includes(job.language)) {
+    return skip('unavailable', '对应译本或语言暂不可用');
+  }
+  if (variantIdentity(variant) === installedIdentity(entry)) return skip('up_to_date', '已是最新');
+  return { badge: 'updatable', runnable: true, reason: '' };
+}
+
+function buildItem(appId: string, mode: BatchJobSpec['mode'], view: ViewState, installed: Set<string>): BatchItem {
   const entry = view.state.apps[appId];
   const game = view.catalog?.catalog.games[appId];
-  const variant = game?.variants[entry.variant_id];
-  const name = game?.name || entry.name || `App ${appId}`;
-  const installed = installedSet.has(appId);
-  const variantLabel = variantDisplayName(game, entry.variant_id);
-  const sourceLabel = translationSource(entry);
-
-  if (entry.local_edits) {
-    return {
-      appId,
-      name,
-      mode: 'update',
-      variantId: entry.variant_id,
-      variantLabel,
-      language: entry.language,
-      installed,
-      runnable: false,
-      badge: 'local_edits',
-      reason: `${sourceLabel}，更新将跳过`,
-      sourceLabel,
-      updatedAt: game?.updated_at,
-    };
-  }
-
-  if (!entry.enabled) {
-    return {
-      appId,
-      name,
-      mode: 'update',
-      variantId: entry.variant_id,
-      variantLabel,
-      language: entry.language,
-      installed,
-      runnable: false,
-      badge: 'disabled',
-      reason: '当前已停用，更新将跳过',
-      sourceLabel,
-      updatedAt: game?.updated_at,
-    };
-  }
-
-  if (!view.catalog) {
-    return {
-      appId,
-      name,
-      mode: 'update',
-      variantId: entry.variant_id,
-      variantLabel,
-      language: entry.language,
-      installed,
-      runnable: false,
-      badge: 'unavailable',
-      reason: '请先刷新翻译库',
-      sourceLabel,
-    };
-  }
-
-  if (!variant?.json || !variant.languages.includes(entry.language)) {
-    return {
-      appId,
-      name,
-      mode: 'update',
-      variantId: entry.variant_id,
-      variantLabel,
-      language: entry.language,
-      installed,
-      runnable: false,
-      badge: 'unavailable',
-      reason: '对应译本或语言暂不可用',
-      sourceLabel,
-      updatedAt: game?.updated_at,
-    };
-  }
-
-  if (variantIdentity(variant) === installedIdentity(entry)) {
-    return {
-      appId,
-      name,
-      mode: 'update',
-      variantId: entry.variant_id,
-      variantLabel,
-      language: entry.language,
-      installed,
-      runnable: false,
-      badge: 'up_to_date',
-      reason: '已是最新',
-      sourceLabel,
-      updatedAt: game?.updated_at,
-    };
-  }
-
-  return {
+  const variantId = mode === 'update' ? entry.variant_id : 'default';
+  const job = {
     appId,
-    name,
-    mode: 'update',
-    variantId: entry.variant_id,
-    variantLabel,
-    language: entry.language,
-    installed,
-    runnable: true,
-    badge: 'updatable',
-    reason: '发现新版本',
-    sourceLabel,
-    updatedAt: game?.updated_at,
+    mode,
+    name: game?.name || entry?.name || `App ${appId}`,
+    variantId,
+    language: entry?.language ?? view.state.settings.language,
+  };
+  return {
+    ...job,
+    variantLabel: variantDisplayName(variantId, game?.variants[variantId]),
+    installed: installed.has(appId),
+    ...evaluateJob(job, view),
   };
 }
 
@@ -341,7 +160,7 @@ function sortBatchItems(items: BatchItem[]): BatchItem[] {
 export function buildDownloadItems(appIds: string[], view: ViewState): BatchItem[] {
   const installedSet = installedSetFrom(view);
   const unique = [...new Set(appIds)];
-  return sortBatchItems(unique.map(id => classifyDownloadItem(id, view, installedSet)));
+  return sortBatchItems(unique.map(id => buildItem(id, 'download', view, installedSet)));
 }
 
 export function buildLibraryDownloadItems(view: ViewState): BatchItem[] {
@@ -354,7 +173,7 @@ export function buildLibraryDownloadItems(view: ViewState): BatchItem[] {
 export function buildUpdateItems(view: ViewState): BatchItem[] {
   const installedSet = installedSetFrom(view);
   const ids = Object.keys(view.state.apps);
-  return sortBatchItems(ids.map(id => classifyUpdateItem(id, view, installedSet)));
+  return sortBatchItems(ids.map(id => buildItem(id, 'update', view, installedSet)));
 }
 
 export function buildBatchOverview(
@@ -429,7 +248,7 @@ export function summarizeRun(run: BatchRunState): BatchRunCounts {
     else if (status === 'cancelled') cancelled++;
   }
   const processed = success + failed + skipped;
-  const total = run.total;
+  const total = run.items.length;
   const remaining = Math.max(0, total - processed - cancelled);
   const toPercent = (value: number): number => (total > 0 ? (value / total) * 100 : 0);
   return {
@@ -448,23 +267,6 @@ export function summarizeRun(run: BatchRunState): BatchRunCounts {
 }
 
 export function canExecuteJob(job: BatchJobSpec, view: ViewState): { ok: true } | { ok: false; reason: string } {
-  const entry = view.state.apps[job.appId];
-  const variant = view.catalog?.catalog.games[job.appId]?.variants[job.variantId];
-  if (job.mode === 'download') {
-    if (entry) return { ok: false, reason: '已有译本' };
-    if (!variant?.json || !variant.languages.includes(job.language)) {
-      return { ok: false, reason: '无匹配译本' };
-    }
-    return { ok: true };
-  }
-  if (!entry) return { ok: false, reason: '译本已移除' };
-  if (entry.local_edits) return { ok: false, reason: '存在本地修改' };
-  if (!entry.enabled) return { ok: false, reason: '已停用' };
-  if (!variant?.json || !variant.languages.includes(job.language)) {
-    return { ok: false, reason: '无可用更新源' };
-  }
-  if (variantIdentity(variant) === installedIdentity(entry)) {
-    return { ok: false, reason: '已是最新' };
-  }
-  return { ok: true };
+  const { runnable, reason } = evaluateJob(job, view);
+  return runnable ? { ok: true } : { ok: false, reason };
 }

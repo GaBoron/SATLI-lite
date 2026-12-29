@@ -1,4 +1,4 @@
-import { Game, InstalledTranslation } from '../shared/library_types';
+import { Game, InstalledTranslation, Variant } from '../shared/library_types';
 
 export function translationSource(app: InstalledTranslation): string {
   switch (app.origin?.kind) {
@@ -9,10 +9,14 @@ export function translationSource(app: InstalledTranslation): string {
   }
 }
 
+export function variantDisplayName(id: string, variant?: Variant): string {
+  return variant?.label?.zh || variant?.label?.en || (id === 'default' ? '默认译本' : id);
+}
+
 export function translationVariants(game?: Game): Array<{ id: string; label: string }> {
   const variants = Object.entries(game?.variants ?? {}).sort(([a], [b]) =>
     a === 'default' ? -1 : b === 'default' ? 1 : a.localeCompare(b));
-  return variants.map(([id, value]) => ({ id, label: value.label?.zh || value.label?.en || (id === 'default' ? '默认译本' : id) }));
+  return variants.map(([id, value]) => ({ id, label: variantDisplayName(id, value) }));
 }
 
 export function selectedVariant(requested: string, choices: Array<{ id: string }>): string {

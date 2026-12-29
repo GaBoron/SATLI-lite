@@ -229,12 +229,29 @@ test('canExecuteJob guards against stale downloads and protected updates', () =>
   );
 });
 
+test('retrying an update never switches back to a previous language or variant', () => {
+  const view = createView();
+  const job = buildUpdateItems(view).find(item => item.appId === '10');
+  const entry = view.state.apps[10];
+  const variants = view.catalog.catalog.games[10].variants;
+  variants.default.languages.push('english');
+  variants.alternate = variants.default;
+
+  entry.language = 'english';
+  assert.equal(canExecuteJob(job, view).ok, false);
+  entry.language = 'schinese';
+  entry.variant_id = 'alternate';
+  assert.equal(canExecuteJob(job, view).ok, false);
+  const fresh = buildUpdateItems(view).find(item => item.appId === '10');
+  assert.equal(fresh.variantId, 'alternate');
+  assert.equal(canExecuteJob(fresh, view).ok, true);
+});
+
 test('summarizeRun computes progress, outcomes, and remaining counts', () => {
   const run = {
     active: false,
     mode: 'download',
     cancelled: true,
-    total: 5,
     items: ['1', '2', '3', '4', '5'].map(appId => ({ appId, name: appId, mode: 'download', variantId: 'default', language: 'schinese' })),
     results: {
       1: { status: 'success' },
